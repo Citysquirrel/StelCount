@@ -108,7 +108,16 @@ export function SongHistoryComponent() {
 
 	// MARK: - Hooks
 	const toast = useToast();
-	const { bgCard, borderColor, headerBg, fieldHoverBgColor, alternateRowBg, selectedRowBg, selectedRowHoverBg, mutedColor } = useColor();
+	const {
+		bgCard,
+		borderColor,
+		headerBg,
+		fieldHoverBgColor,
+		alternateRowBg,
+		selectedRowBg,
+		selectedRowHoverBg,
+		mutedColor,
+	} = useColor();
 	const getAllSongbookData = useServerQuery<DefaultResponseData<MinifiedSongData[]>>({
 		version: "admin",
 		api: "/songbook/minify",
@@ -311,6 +320,7 @@ export function SongHistoryComponent() {
 			memo: "",
 			priority: 0,
 			isActive: true,
+			is3dRendered: false,
 		};
 		setEditingHistory(newSong);
 		setEditingIndex(-1); // -1은 신규 추가를 의미
@@ -543,24 +553,30 @@ export function SongHistoryComponent() {
 
 	return (
 		<Box>
-			<AdminPageHeader title="가창 기록 관리" description="햄쿠비 노래책의 기록을 관리합니다."
-				actions={<>
-					<Button size="sm" leftIcon={<FiPlus />} colorScheme="teal" onClick={handleAddNewHistory}>
-						추가
-					</Button>
-					<Button
-						size="sm"
-						leftIcon={isEditingMode ? <FiEdit /> : <FiSettings />}
-						colorScheme={isEditingMode ? "orange" : "blue"}
-						onClick={handleEditingMode}
-					>
-						{isEditingMode ? "선택중.." : "다중 선택 모드"}
-					</Button>
-				</>}>
+			<AdminPageHeader
+				title="가창 기록 관리"
+				description="햄쿠비 노래책의 기록을 관리합니다."
+				actions={
+					<>
+						<Button size="sm" leftIcon={<FiPlus />} colorScheme="teal" onClick={handleAddNewHistory}>
+							추가
+						</Button>
+						<Button
+							size="sm"
+							leftIcon={isEditingMode ? <FiEdit /> : <FiSettings />}
+							colorScheme={isEditingMode ? "orange" : "blue"}
+							onClick={handleEditingMode}
+						>
+							{isEditingMode ? "선택중.." : "다중 선택 모드"}
+						</Button>
+					</>
+				}
+			>
 				<Flex gap={3} align="center" wrap="wrap">
 					<InputGroup w={{ base: "full", sm: "240px" }} size="sm">
 						<Input
-							aria-label="가창 기록 제목 검색" placeholder="제목을 검색하세요.."
+							aria-label="가창 기록 제목 검색"
+							placeholder="제목을 검색하세요.."
 							value={searchQuery}
 							onChange={(e) => {
 								setSearchQuery(e.target.value);
@@ -586,514 +602,570 @@ export function SongHistoryComponent() {
 							<FiRefreshCw />
 						</IconButton>
 						<AdminTableHeight value={tableHeight} onChange={setTableHeight} />
-						<Select aria-label="가창 기록 정렬" w={{ base: "full", sm: "180px" }} placeholder="정렬" size="sm" value={sort} onChange={(e) => setSort(e.target.value)}>
+						<Select
+							aria-label="가창 기록 정렬"
+							w={{ base: "full", sm: "180px" }}
+							placeholder="정렬"
+							size="sm"
+							value={sort}
+							onChange={(e) => setSort(e.target.value)}
+						>
 							<option value="sungAt_desc">날짜 내림차순</option>
 							<option value="sungAt_asc">날짜 오름차순</option>
 							<option value="id_desc">ID 내림차순</option>
 							<option value="id_asc">ID 오름차순</option>
 						</Select>
 					</Flex>
-
 				</Flex>
 			</AdminPageHeader>
 			<Stack>
-				<Box bg={bgCard} rounded="xl" shadow="sm" border={`1px solid ${borderColor}`} overflowX="auto" sx={{ touchAction: "pan-x pan-y", WebkitOverflowScrolling: "touch" }}>
+				<Box
+					bg={bgCard}
+					rounded="xl"
+					shadow="sm"
+					border={`1px solid ${borderColor}`}
+					overflowX="auto"
+					sx={{ touchAction: "pan-x pan-y", WebkitOverflowScrolling: "touch" }}
+				>
 					<Box minW="1050px">
-					{/* 테이블 헤더 */}
-					<Flex
-						bg={headerBg}
-						borderBottom={`1px solid ${borderColor}`}
-						px={4}
-						py={3}
-						pr={6}
-						fontWeight="bold"
-						fontSize="sm"
-					>
-						{/* id, sungAt, youtubeVideoId, start, end, memo, hamkubby_id, historyId, priority, isActive */}
-						<Box flexShrink={0} w={TABLE_WIDTHS.id}>ID</Box>
-						<Box flexShrink={0} w={TABLE_WIDTHS.sungAt} textAlign={"center"}>
-							날짜
-						</Box>
-						<Box flexShrink={0} w={TABLE_WIDTHS.videoId} textAlign={"center"}>
-							유튜브 ID
-						</Box>
-						<Box flex={1} minW={0} ml={2}>
-							곡 정보 / 메모
-						</Box>
-						<Box flexShrink={0} w={TABLE_WIDTHS.playbackRange} textAlign={"center"}>
-							재생 구간
-						</Box>
-						<Box flexShrink={0} w={TABLE_WIDTHS.priority} textAlign={"center"}>
-							중요도
-						</Box>
-						<Box flexShrink={0} w={TABLE_WIDTHS.controlPanel} textAlign={"center"}>
-							조작
-						</Box>
-					</Flex>
-					{!getAllHistories.isPending && filteredData.length === 0 ? (
-						<Flex height="240px" justify="center" align="center">
-							<Text color="gray">데이터 없음</Text>
+						{/* 테이블 헤더 */}
+						<Flex
+							bg={headerBg}
+							borderBottom={`1px solid ${borderColor}`}
+							px={4}
+							py={3}
+							pr={6}
+							fontWeight="bold"
+							fontSize="sm"
+						>
+							{/* id, sungAt, youtubeVideoId, start, end, memo, hamkubby_id, historyId, priority, isActive */}
+							<Box flexShrink={0} w={TABLE_WIDTHS.id}>
+								ID
+							</Box>
+							<Box flexShrink={0} w={TABLE_WIDTHS.sungAt} textAlign={"center"}>
+								날짜
+							</Box>
+							<Box flexShrink={0} w={TABLE_WIDTHS.videoId} textAlign={"center"}>
+								유튜브 ID
+							</Box>
+							<Box flex={1} minW={0} ml={2}>
+								곡 정보 / 메모
+							</Box>
+							<Box flexShrink={0} w={TABLE_WIDTHS.playbackRange} textAlign={"center"}>
+								재생 구간
+							</Box>
+							<Box flexShrink={0} w={TABLE_WIDTHS.priority} textAlign={"center"}>
+								중요도
+							</Box>
+							<Box flexShrink={0} w={TABLE_WIDTHS.controlPanel} textAlign={"center"}>
+								조작
+							</Box>
 						</Flex>
-					) : null}
-					{/* 가상화 컨테이너 */}
-					<Box ref={parentRef} h={`${tableHeight}px`} overflowY="scroll">
-						<Box position="relative" h={`${rowVirtualizer.getTotalSize()}px`} w="100%">
-							{/* 가상화된 행 렌더링 */}
-							{rowVirtualizer.getVirtualItems().map((virtualRow) => {
-								const his = filteredData[virtualRow.index];
-								const isFaded = !his.isActive;
-								const songbookData = songbookMap.get(his.hamkubby_id || -1);
-								const isInvalid = his.sungAt ? invalidSungAtSet.has(his.sungAt) : false;
+						{!getAllHistories.isPending && filteredData.length === 0 ? (
+							<Flex height="240px" justify="center" align="center">
+								<Text color="gray">데이터 없음</Text>
+							</Flex>
+						) : null}
+						{/* 가상화 컨테이너 */}
+						<Box ref={parentRef} h={`${tableHeight}px`} overflowY="scroll">
+							<Box position="relative" h={`${rowVirtualizer.getTotalSize()}px`} w="100%">
+								{/* 가상화된 행 렌더링 */}
+								{rowVirtualizer.getVirtualItems().map((virtualRow) => {
+									const his = filteredData[virtualRow.index];
+									const isFaded = !his.isActive;
+									const songbookData = songbookMap.get(his.hamkubby_id || -1);
+									const isInvalid = his.sungAt ? invalidSungAtSet.has(his.sungAt) : false;
 
-								return (
-									<Flex
-										key={virtualRow.key}
-										position="absolute"
-										top={0}
-										left={0}
-										w="100%"
-										transform={`translateY(${virtualRow.start}px)`}
-										h={`${virtualRow.size}px`}
-										px={4}
-										bg={bulkEditingIndex.includes(his.id || -1) ? selectedRowBg : virtualRow.index % 2 ? alternateRowBg : bgCard}
-										color={isFaded ? mutedColor : undefined}
-										textDecoration={isFaded ? "line-through" : "none"}
-										align="center"
-										borderBottom={`1px solid ${borderColor}`}
-										cursor="pointer"
-										userSelect={"none"}
-										_hover={{ bg: bulkEditingIndex.includes(his.id || -1) ? selectedRowHoverBg : fieldHoverBgColor }}
-										onClick={() => {
-											if (!isEditingMode) handleRowClick(virtualRow.index, his.id);
-										}}
-										onMouseDown={() => {
-											if (!isEditingMode) return;
+									return (
+										<Flex
+											key={virtualRow.key}
+											position="absolute"
+											top={0}
+											left={0}
+											w="100%"
+											transform={`translateY(${virtualRow.start}px)`}
+											h={`${virtualRow.size}px`}
+											px={4}
+											bg={
+												bulkEditingIndex.includes(his.id || -1)
+													? selectedRowBg
+													: virtualRow.index % 2
+														? alternateRowBg
+														: bgCard
+											}
+											color={isFaded ? mutedColor : undefined}
+											textDecoration={isFaded ? "line-through" : "none"}
+											align="center"
+											borderBottom={`1px solid ${borderColor}`}
+											cursor="pointer"
+											userSelect={"none"}
+											_hover={{ bg: bulkEditingIndex.includes(his.id || -1) ? selectedRowHoverBg : fieldHoverBgColor }}
+											onClick={() => {
+												if (!isEditingMode) handleRowClick(virtualRow.index, his.id);
+											}}
+											onMouseDown={() => {
+												if (!isEditingMode) return;
 
-											const isChecked = bulkEditingIndex.includes(his.id || -1);
-											setDraggingType(isChecked ? "uncheck" : "check");
-											setIsDragging(true);
-										}}
-										onMouseMove={() => {
-											if (isEditingMode && isDragging) handleRowClick(virtualRow.index, his.id);
-										}}
-										onMouseUp={() => {
-											if (!isEditingMode || !isDragging) return;
+												const isChecked = bulkEditingIndex.includes(his.id || -1);
+												setDraggingType(isChecked ? "uncheck" : "check");
+												setIsDragging(true);
+											}}
+											onMouseMove={() => {
+												if (isEditingMode && isDragging) handleRowClick(virtualRow.index, his.id);
+											}}
+											onMouseUp={() => {
+												if (!isEditingMode || !isDragging) return;
 
-											handleRowClick(virtualRow.index, his.id);
-											setIsDragging(false);
-										}}
-										draggable="false"
-									>
-										{/* ID */}
-										<Box flexShrink={0} w={TABLE_WIDTHS.id}>{his.id}</Box>
-										{/* 날짜 */}
-										<Box flexShrink={0} w={TABLE_WIDTHS.sungAt} textAlign="center" fontSize="sm">
-											{formatDateToYYYYMMDD(his.sungAt).slice(2) || "날짜 미상"}
-										</Box>
-										{/* 비디오 ID */}
-										<Box flexShrink={0} w={TABLE_WIDTHS.videoId} textAlign="center" fontSize="sm" position="relative">
-											{isInvalid ? (
-												<Icon
-													as={VscWarning}
-													color="orange.500"
-													boxSize={5}
-													position="absolute"
-													top="calc(50% - 10px)"
-													left="calc(50% - 10px)"
-												/>
-											) : null}
-											{his.youtubeVideoId}
-										</Box>
-										{/* 곡 정보 / 메모 */}
-										<HStack overflow="hidden" flex={1} minW={0} ml={2} align={"center"} justify={"flex-start"} gap={"2px"}>
-											<VStack gap={"2px"}>
-												<Text w="300px" noOfLines={1} fontWeight={"bold"}>
-													{songbookData?.tl}
-												</Text>
-												<HStack w="100%">
-													<Badge
-														ml={1}
-														colorScheme={
-															songbookData?.g === "K-POP" ? "green" : songbookData?.g === "J-POP" ? "blue" : "yellow"
-														}
-													>
-														{songbookData?.g}
-													</Badge>
-													<Text w="240px" color={mutedColor} fontSize="sm" noOfLines={1}>
-														{songbookData?.a}
-													</Text>
-												</HStack>
-											</VStack>
-											<HStack>
-												<Text noOfLines={2} fontSize="sm">{his.memo ? `📝 ${his.memo}` : ""}</Text>
-											</HStack>
-										</HStack>
-										{/* 재생 구간 */}
-										<Box flexShrink={0} w={TABLE_WIDTHS.playbackRange} fontSize="sm" textAlign="center">
-											{`${formatTime(his.start)}${his.end ? " ~ " + formatTime(his.end) : ""}`}
-										</Box>
-										{/* 중요도 */}
-										<Flex flexShrink={0} w={TABLE_WIDTHS.priority} justify={"center"} fontSize="sm">
-											{displayPriority(his.priority)}
-										</Flex>
-										{/* 조작 */}
-										<Flex flexShrink={0} w={TABLE_WIDTHS.controlPanel} justify={"center"} gap={"2px"}>
-											{his.youtubeVideoId ? (
-												<IconButton
-													as={CustomLink}
-													aria-label="Open History"
-													size="sm"
-													variant={"outline"}
-													colorScheme="purple"
-													href={youtube.videoUrl(his.youtubeVideoId, his.start)}
-													target="_blank"
-													onClick={(e) => {
-														e.stopPropagation();
-													}}
-												>
-													<MdOpenInNew />
-												</IconButton>
-											) : null}
-
-											<IconButton
-												aria-label="Delete History"
-												size="sm"
-												variant={"outline"}
-												colorScheme="red"
-												onClick={(e) => {
-													e.stopPropagation();
-													handleRowDelete(his.id);
-												}}
-											>
-												<MdDelete />
-											</IconButton>
-										</Flex>
-									</Flex>
-								);
-							})}
-						</Box>
-					</Box>
-
-					{/* 이력 편집 모달 */}
-					<Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} size="2xl" closeOnEsc={false}>
-						<ModalOverlay bg="#090612b3" backdropFilter="blur(4px)" />
-						<AdminModalContent>
-							<ModalHeader pb={1}>
-								<HStack gap={1}>
-									<Text as="span" mr={4}>
-										{editingIndex === -1 ? "새 기록 추가" : "기록 상세 정보 수정"}
-									</Text>
-									<IconButton
-										size="sm"
-										variant={"outline"}
-										aria-label="Prev Video"
-										onClick={handleModalPageUp}
-										isDisabled={isPageStart}
-									>
-										<MdKeyboardArrowUp />
-									</IconButton>
-									<IconButton
-										size="sm"
-										variant={"outline"}
-										aria-label="Prev Video"
-										onClick={handleModalPageDown}
-										isDisabled={isPageEnd}
-									>
-										<MdKeyboardArrowDown />
-									</IconButton>
-								</HStack>
-								<Text fontSize="xs" color={mutedColor} fontWeight="400">
-									{editingHistory?.id || ""} - {editingHistory?.historyId || ""}
-								</Text>
-							</ModalHeader>
-
-							<ModalCloseButton />
-
-							{editingHistory && (
-								<ModalBody>
-									<HStack flexDirection={["column", "column", "row"]} align={"stretch"}>
-										<VStack spacing={2} align="stretch" flex={1} minW={0} width={["100%", "100%", "auto"]}>
-											{/* 상단: 노래 정보 */}
-											{getSongbookDataWithHistory && (
-												<>
-													<VStack gap={1}>
-														<HStack w="100%">
-															<Text noOfLines={1} fontWeight={"bold"}>
-																{getSongbookDataWithHistory.tl}
-															</Text>
-														</HStack>
-														<HStack w="100%">
-															<Badge
-																ml={1}
-																colorScheme={
-																	getSongbookDataWithHistory.g === "K-POP"
-																		? "green"
-																		: getSongbookDataWithHistory.g === "J-POP"
-																			? "blue"
-																			: "yellow"
-																}
-															>
-																{getSongbookDataWithHistory.g}
-															</Badge>
-															<Text color={mutedColor} fontSize="sm">
-																{getSongbookDataWithHistory.a}
-															</Text>
-														</HStack>
-													</VStack>
-												</>
-											)}
-
-											<FormControl flex={1} minW={0} ref={selectorRef}>
-												<FormLabel fontSize="sm">노래책 연결</FormLabel>
-												<Input
-													size={"sm"}
-													variant="outline"
-													placeholder={
-														getAllSongbookData.data && getAllSongbookData.data.data.length === 0
-															? "노래 검색하기..."
-															: ""
-													}
-													value={songbookSelectorValue}
-													onChange={handleInputChange}
-													onKeyDown={handleKeyDown}
-													onFocus={() => setIsSelectorOpen(true)}
-													onMouseDown={() => setIsSelectorOpen(true)}
-													onBlur={(e) => {
-														if (!e.currentTarget.contains(e.relatedTarget)) {
-															setIsSelectorOpen(false);
-														}
-													}}
-													minW="120px"
-													flex="1"
-													autoComplete="off"
-													spellCheck="false"
-												/>
-												{isSelectorOpen ? (
-													<List
-														tabIndex={-1}
-														position="absolute"
-														top="100%"
-														left={0}
-														right={0}
-														mt={2}
-														bg={bgCard}
-														boxShadow="md"
-														borderRadius="md"
-														maxH="200px"
-														overflowY="auto"
-														zIndex={10}
-														border="1px solid"
-														borderColor={borderColor}
-														onMouseDown={(e) => e.preventDefault()}
-													>
-														{availableOptions.length > 0 ? (
-															availableOptions.map((sb, index) => (
-																<ListItem
-																	key={sb.i}
-																	display="flex"
-																	p={2}
-																	gap={2}
-																	cursor="pointer"
-																	onClick={(e) => {
-																		e.preventDefault();
-																		e.stopPropagation();
-																		setSongbookSelectorValue("");
-																		setEditingHistory((prev) => (prev ? { ...prev, hamkubby_id: sb.i } : prev));
-																		setIsSelectorOpen(false);
-																	}}
-																	bg={index === highlightedIndex ? fieldHoverBgColor : "transparent"}
-																	_hover={{ bg: fieldHoverBgColor }}
-																>
-																	<Text color={mutedColor} fontSize="xs">
-																		{sb.i}
-																	</Text>
-																	{`${sb.tl} - ${sb.a}`}
-																</ListItem>
-															))
-														) : (
-															<ListItem p={2}>데이터 없음</ListItem>
-														)}
-													</List>
-												) : null}
-											</FormControl>
-											<Box position="relative" padding={2}>
-												<Divider />
+												handleRowClick(virtualRow.index, his.id);
+												setIsDragging(false);
+											}}
+											draggable="false"
+										>
+											{/* ID */}
+											<Box flexShrink={0} w={TABLE_WIDTHS.id}>
+												{his.id}
 											</Box>
-
-											{/* 하단: 이외 수정 가능한 데이터 */}
-											{editingHistory && (
-												<Flex gap={3} flexDir={"column"}>
-													<HStack flex={1} minW={0}>
-														<FormControl flex={1} minW={0}>
-															<FormLabel fontSize="sm">날짜</FormLabel>
-															<Input
-																size="sm"
-																type="date"
-																value={editingHistory.sungAt || ""}
-																onChange={(e) => setEditingHistory({ ...editingHistory, sungAt: e.target.value })}
-															/>
-														</FormControl>
-														<FormControl
-															flex={1} minW={0}
-															isInvalid={
-																editingHistory.youtubeVideoId.length > 0 &&
-																!VALIDATION.youtubeId(editingHistory.youtubeVideoId)
+											{/* 날짜 */}
+											<Box flexShrink={0} w={TABLE_WIDTHS.sungAt} textAlign="center" fontSize="sm">
+												{formatDateToYYYYMMDD(his.sungAt).slice(2) || "날짜 미상"}
+											</Box>
+											{/* 비디오 ID */}
+											<Box flexShrink={0} w={TABLE_WIDTHS.videoId} textAlign="center" fontSize="sm" position="relative">
+												{isInvalid ? (
+													<Icon
+														as={VscWarning}
+														color="orange.500"
+														boxSize={5}
+														position="absolute"
+														top="calc(50% - 10px)"
+														left="calc(50% - 10px)"
+													/>
+												) : null}
+												{his.youtubeVideoId}
+											</Box>
+											{/* 곡 정보 / 메모 */}
+											<HStack
+												overflow="hidden"
+												flex={1}
+												minW={0}
+												ml={2}
+												align={"center"}
+												justify={"flex-start"}
+												gap={"2px"}
+											>
+												<VStack gap={"2px"}>
+													<Text w="300px" noOfLines={1} fontWeight={"bold"}>
+														{songbookData?.tl}
+													</Text>
+													<HStack w="300px" overflow="hidden">
+														<Badge
+															ml={1}
+															flexShrink={0}
+															colorScheme={
+																songbookData?.g === "K-POP" ? "green" : songbookData?.g === "J-POP" ? "blue" : "yellow"
 															}
 														>
-															<FormLabel fontSize="sm">유튜브 Video ID</FormLabel>
-															<Input
-																size="sm"
-																value={editingHistory.youtubeVideoId || ""}
-																onChange={(e) =>
-																	setEditingHistory({ ...editingHistory, youtubeVideoId: e.target.value })
-																}
-															/>
-														</FormControl>
+															{songbookData?.g}
+														</Badge>
+														{his.is3dRendered && (
+															<Badge colorScheme="purple" flexShrink={0} title="3D 사용">
+																3D
+															</Badge>
+														)}
+														<Text flex={1} minW={0} color={mutedColor} fontSize="sm" isTruncated>
+															{songbookData?.a}
+														</Text>
 													</HStack>
+												</VStack>
+												<HStack>
+													<Text noOfLines={2} fontSize="sm">
+														{his.memo ? `📝 ${his.memo}` : ""}
+													</Text>
+												</HStack>
+											</HStack>
+											{/* 재생 구간 */}
+											<Box flexShrink={0} w={TABLE_WIDTHS.playbackRange} fontSize="sm" textAlign="center">
+												{`${formatTime(his.start)}${his.end ? " ~ " + formatTime(his.end) : ""}`}
+											</Box>
+											{/* 중요도 */}
+											<Flex flexShrink={0} w={TABLE_WIDTHS.priority} justify={"center"} fontSize="sm">
+												{displayPriority(his.priority)}
+											</Flex>
+											{/* 조작 */}
+											<Flex flexShrink={0} w={TABLE_WIDTHS.controlPanel} justify={"center"} gap={"2px"}>
+												{his.youtubeVideoId ? (
+													<IconButton
+														as={CustomLink}
+														aria-label="Open History"
+														size="sm"
+														variant={"outline"}
+														colorScheme="purple"
+														href={youtube.videoUrl(his.youtubeVideoId, his.start)}
+														target="_blank"
+														onClick={(e) => {
+															e.stopPropagation();
+														}}
+													>
+														<MdOpenInNew />
+													</IconButton>
+												) : null}
 
-													<Box p={3} borderWidth="1px" borderColor={borderColor} borderRadius="md" bg={alternateRowBg}>
-														<Flex alignItems="center" mb={3}>
-															<Text fontSize="sm" fontWeight="bold">
-																재생 구간
-															</Text>
-															<Spacer />
-															<Flex alignItems="center" gap={2}>
-																<Text fontSize="xs" color={mutedColor}>
-																	{isTimeFormat ? "시간 포맷" : "초 단위"}
-																</Text>
-																<Switch
-																	size="sm"
-																	colorScheme="purple"
-																	isChecked={isTimeFormat}
-																	onChange={(e) => handleToggleFormat(e.target.checked)}
-																/>
-															</Flex>
-														</Flex>
+												<IconButton
+													aria-label="Delete History"
+													size="sm"
+													variant={"outline"}
+													colorScheme="red"
+													onClick={(e) => {
+														e.stopPropagation();
+														handleRowDelete(his.id);
+													}}
+												>
+													<MdDelete />
+												</IconButton>
+											</Flex>
+										</Flex>
+									);
+								})}
+							</Box>
+						</Box>
 
-														<Grid templateColumns="1fr 1fr" gap={2}>
-															<FormControl>
-																<FormLabel fontSize="xs" mb={1}>
-																	시작
-																</FormLabel>
-																<Input
-																	size="sm"
-																	type={isTimeFormat ? "text" : "number"}
-																	placeholder={isTimeFormat ? "예) 01:25" : "예) 85"}
-																	value={timeStrStart || ""}
-																	onChange={handleChangeTimeText(setTimeStrStart)}
-																/>
-															</FormControl>
-															<FormControl>
-																<FormLabel fontSize="xs" mb={1}>
-																	종료 (선택)
-																</FormLabel>
-																<Input
-																	size="sm"
-																	type={isTimeFormat ? "text" : "number"}
-																	placeholder={isTimeFormat ? "예) 04:25" : "예) 265"}
-																	value={timeStrEnd || ""}
-																	onChange={handleChangeTimeText(setTimeStrEnd)}
-																/>
-															</FormControl>
-														</Grid>
-													</Box>
-
-													<HStack flex={1} minW={0}>
-														<FormControl flex={1} minW={0}>
-															<FormLabel fontSize="sm">메모</FormLabel>
-															<Input
-																size="sm"
-																value={editingHistory.memo || ""}
-																onChange={(e) => setEditingHistory({ ...editingHistory, memo: e.target.value })}
-															/>
-														</FormControl>
-													</HStack>
-
-													<Flex>
-														<FormControl>
-															<FormLabel fontSize="sm" mb={1}>
-																중요도
-															</FormLabel>
-															<NumberInput
-																value={editingHistory.priority || 0}
-																defaultValue={0}
-																min={0}
-																max={255}
-																size="sm"
-																maxW={32}
-																onChange={(_, number) => setEditingHistory({ ...editingHistory, priority: number })}
-															>
-																<NumberInputField />
-																<NumberInputStepper>
-																	<NumberIncrementStepper />
-																	<NumberDecrementStepper />
-																</NumberInputStepper>
-															</NumberInput>
-															<Text fontSize="xs" color={mutedColor}>
-																(높을수록 중요, 7로 설정시 ⭐표시)
-															</Text>
-														</FormControl>
-														<Checkbox
-															flexBasis={"100px"}
-															alignSelf={"flex-end"}
-															isChecked={editingHistory.isActive}
-															onChange={(e) => {
-																setEditingHistory({ ...editingHistory, isActive: e.target.checked });
-															}}
-														>
-															활성화
-														</Checkbox>
-													</Flex>
-												</Flex>
-											)}
-										</VStack>
+						{/* 이력 편집 모달 */}
+						<Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} size="2xl" closeOnEsc={false}>
+							<ModalOverlay bg="#090612b3" backdropFilter="blur(4px)" />
+							<AdminModalContent>
+								<ModalHeader pb={1}>
+									<HStack gap={1}>
+										<Text as="span" mr={4}>
+											{editingIndex === -1 ? "새 기록 추가" : "기록 상세 정보 수정"}
+										</Text>
+										<IconButton
+											size="sm"
+											variant={"outline"}
+											aria-label="Prev Video"
+											onClick={handleModalPageUp}
+											isDisabled={isPageStart}
+										>
+											<MdKeyboardArrowUp />
+										</IconButton>
+										<IconButton
+											size="sm"
+											variant={"outline"}
+											aria-label="Prev Video"
+											onClick={handleModalPageDown}
+											isDisabled={isPageEnd}
+										>
+											<MdKeyboardArrowDown />
+										</IconButton>
 									</HStack>
-								</ModalBody>
-							)}
+									<Text fontSize="xs" color={mutedColor} fontWeight="400">
+										{editingHistory?.id || ""} - {editingHistory?.historyId || ""}
+									</Text>
+								</ModalHeader>
 
-							<ModalFooter>
-								<Button variant="ghost" mr={3} onClick={() => setIsModalOpen(false)}>
-									취소
-								</Button>
-								<Button
-									colorScheme="purple"
-									onClick={handleSaveEdit}
-									disabled={editHistory.isPending || createHistory.isPending || !editingHistory?.hamkubby_id}
-								>
-									적용하기
-								</Button>
-							</ModalFooter>
-						</AdminModalContent>
-					</Modal>
+								<ModalCloseButton />
 
-					{/* 묶음 편집 모달 */}
-					<BulkUpdateModal
-						isModalOpen={isBulkModalOn}
-						setIsModalOpen={setIsBulkModalOn}
-						bulkIndex={bulkEditingIndex}
-						data={
-							(getAllHistories.data?.data &&
-								getAllHistories.data?.data.filter((his) => bulkEditingIndex.includes(his.id || -1))) ||
-							null
-						}
-						onSave={() => {
-							getAllHistories.refetch();
-						}}
-					/>
+								{editingHistory && (
+									<ModalBody>
+										<HStack flexDirection={["column", "column", "row"]} align={"stretch"}>
+											<VStack spacing={2} align="stretch" flex={1} minW={0} width={["100%", "100%", "auto"]}>
+												{/* 상단: 노래 정보 */}
+												{getSongbookDataWithHistory && (
+													<>
+														<VStack gap={1}>
+															<HStack w="100%">
+																<Text noOfLines={1} fontWeight={"bold"}>
+																	{getSongbookDataWithHistory.tl}
+																</Text>
+															</HStack>
+															<HStack w="100%">
+																<Badge
+																	ml={1}
+																	colorScheme={
+																		getSongbookDataWithHistory.g === "K-POP"
+																			? "green"
+																			: getSongbookDataWithHistory.g === "J-POP"
+																				? "blue"
+																				: "yellow"
+																	}
+																>
+																	{getSongbookDataWithHistory.g}
+																</Badge>
+																<Text color={mutedColor} fontSize="sm">
+																	{getSongbookDataWithHistory.a}
+																</Text>
+															</HStack>
+														</VStack>
+													</>
+												)}
 
-					{/* 묶음 편집 액션 바 */}
-					<BulkActionBar
-						isOpen={isActionBarOpen}
-						setIsOpen={setIsActionBarOpen}
-						selectedIds={bulkEditingIndex}
-						onCloseBar={() => {
-							setBulkEditingIndex([]);
-						}}
-						onEdit={() => {
-							setIsBulkModalOn(true);
-							setBulkEditingIndex((prev) => prev.sort((a, b) => a - b));
-						}}
-					/>
+												<FormControl flex={1} minW={0} ref={selectorRef}>
+													<FormLabel fontSize="sm">노래책 연결</FormLabel>
+													<Input
+														size={"sm"}
+														variant="outline"
+														placeholder={
+															getAllSongbookData.data && getAllSongbookData.data.data.length === 0
+																? "노래 검색하기..."
+																: ""
+														}
+														value={songbookSelectorValue}
+														onChange={handleInputChange}
+														onKeyDown={handleKeyDown}
+														onFocus={() => setIsSelectorOpen(true)}
+														onMouseDown={() => setIsSelectorOpen(true)}
+														onBlur={(e) => {
+															if (!e.currentTarget.contains(e.relatedTarget)) {
+																setIsSelectorOpen(false);
+															}
+														}}
+														minW="120px"
+														flex="1"
+														autoComplete="off"
+														spellCheck="false"
+													/>
+													{isSelectorOpen ? (
+														<List
+															tabIndex={-1}
+															position="absolute"
+															top="100%"
+															left={0}
+															right={0}
+															mt={2}
+															bg={bgCard}
+															boxShadow="md"
+															borderRadius="md"
+															maxH="200px"
+															overflowY="auto"
+															zIndex={10}
+															border="1px solid"
+															borderColor={borderColor}
+															onMouseDown={(e) => e.preventDefault()}
+														>
+															{availableOptions.length > 0 ? (
+																availableOptions.map((sb, index) => (
+																	<ListItem
+																		key={sb.i}
+																		display="flex"
+																		p={2}
+																		gap={2}
+																		cursor="pointer"
+																		onClick={(e) => {
+																			e.preventDefault();
+																			e.stopPropagation();
+																			setSongbookSelectorValue("");
+																			setEditingHistory((prev) => (prev ? { ...prev, hamkubby_id: sb.i } : prev));
+																			setIsSelectorOpen(false);
+																		}}
+																		bg={index === highlightedIndex ? fieldHoverBgColor : "transparent"}
+																		_hover={{ bg: fieldHoverBgColor }}
+																	>
+																		<Text color={mutedColor} fontSize="xs">
+																			{sb.i}
+																		</Text>
+																		{`${sb.tl} - ${sb.a}`}
+																	</ListItem>
+																))
+															) : (
+																<ListItem p={2}>데이터 없음</ListItem>
+															)}
+														</List>
+													) : null}
+												</FormControl>
+												<Box position="relative" padding={2}>
+													<Divider />
+												</Box>
+
+												{/* 하단: 이외 수정 가능한 데이터 */}
+												{editingHistory && (
+													<Flex gap={3} flexDir={"column"}>
+														<HStack flex={1} minW={0}>
+															<FormControl flex={1} minW={0}>
+																<FormLabel fontSize="sm">날짜</FormLabel>
+																<Input
+																	size="sm"
+																	type="date"
+																	value={editingHistory.sungAt || ""}
+																	onChange={(e) => setEditingHistory({ ...editingHistory, sungAt: e.target.value })}
+																/>
+															</FormControl>
+															<FormControl
+																flex={1}
+																minW={0}
+																isInvalid={
+																	editingHistory.youtubeVideoId.length > 0 &&
+																	!VALIDATION.youtubeId(editingHistory.youtubeVideoId)
+																}
+															>
+																<FormLabel fontSize="sm">유튜브 Video ID</FormLabel>
+																<Input
+																	size="sm"
+																	value={editingHistory.youtubeVideoId || ""}
+																	onChange={(e) =>
+																		setEditingHistory({ ...editingHistory, youtubeVideoId: e.target.value })
+																	}
+																/>
+															</FormControl>
+														</HStack>
+
+														<Box
+															p={3}
+															borderWidth="1px"
+															borderColor={borderColor}
+															borderRadius="md"
+															bg={alternateRowBg}
+														>
+															<Flex alignItems="center" mb={3}>
+																<Text fontSize="sm" fontWeight="bold">
+																	재생 구간
+																</Text>
+																<Spacer />
+																<Flex alignItems="center" gap={2}>
+																	<Text fontSize="xs" color={mutedColor}>
+																		{isTimeFormat ? "시간 포맷" : "초 단위"}
+																	</Text>
+																	<Switch
+																		size="sm"
+																		colorScheme="purple"
+																		isChecked={isTimeFormat}
+																		onChange={(e) => handleToggleFormat(e.target.checked)}
+																	/>
+																</Flex>
+															</Flex>
+
+															<Grid templateColumns="1fr 1fr" gap={2}>
+																<FormControl>
+																	<FormLabel fontSize="xs" mb={1}>
+																		시작
+																	</FormLabel>
+																	<Input
+																		size="sm"
+																		type={isTimeFormat ? "text" : "number"}
+																		placeholder={isTimeFormat ? "예) 01:25" : "예) 85"}
+																		value={timeStrStart || ""}
+																		onChange={handleChangeTimeText(setTimeStrStart)}
+																	/>
+																</FormControl>
+																<FormControl>
+																	<FormLabel fontSize="xs" mb={1}>
+																		종료 (선택)
+																	</FormLabel>
+																	<Input
+																		size="sm"
+																		type={isTimeFormat ? "text" : "number"}
+																		placeholder={isTimeFormat ? "예) 04:25" : "예) 265"}
+																		value={timeStrEnd || ""}
+																		onChange={handleChangeTimeText(setTimeStrEnd)}
+																	/>
+																</FormControl>
+															</Grid>
+														</Box>
+
+														<HStack flex={1} minW={0}>
+															<FormControl flex={1} minW={0}>
+																<FormLabel fontSize="sm">메모</FormLabel>
+																<Input
+																	size="sm"
+																	value={editingHistory.memo || ""}
+																	onChange={(e) => setEditingHistory({ ...editingHistory, memo: e.target.value })}
+																/>
+															</FormControl>
+														</HStack>
+
+														<Flex>
+															<FormControl>
+																<FormLabel fontSize="sm" mb={1}>
+																	중요도
+																</FormLabel>
+																<NumberInput
+																	value={editingHistory.priority || 0}
+																	defaultValue={0}
+																	min={0}
+																	max={255}
+																	size="sm"
+																	maxW={32}
+																	onChange={(_, number) => setEditingHistory({ ...editingHistory, priority: number })}
+																>
+																	<NumberInputField />
+																	<NumberInputStepper>
+																		<NumberIncrementStepper />
+																		<NumberDecrementStepper />
+																	</NumberInputStepper>
+																</NumberInput>
+																<Text fontSize="xs" color={mutedColor}>
+																	(높을수록 중요, 7로 설정시 ⭐표시)
+																</Text>
+															</FormControl>
+															<Checkbox
+																flexBasis={"152px"}
+																alignSelf={"flex-end"}
+																isChecked={editingHistory.is3dRendered}
+																onChange={(e) => {
+																	setEditingHistory({ ...editingHistory, is3dRendered: e.target.checked });
+																}}
+															>
+																3D 사용함
+															</Checkbox>
+															<Checkbox
+																flexBasis={"100px"}
+																alignSelf={"flex-end"}
+																isChecked={editingHistory.isActive}
+																onChange={(e) => {
+																	setEditingHistory({ ...editingHistory, isActive: e.target.checked });
+																}}
+															>
+																활성화
+															</Checkbox>
+														</Flex>
+													</Flex>
+												)}
+											</VStack>
+										</HStack>
+									</ModalBody>
+								)}
+
+								<ModalFooter>
+									<Button variant="ghost" mr={3} onClick={() => setIsModalOpen(false)}>
+										취소
+									</Button>
+									<Button
+										colorScheme="purple"
+										onClick={handleSaveEdit}
+										disabled={editHistory.isPending || createHistory.isPending || !editingHistory?.hamkubby_id}
+									>
+										적용하기
+									</Button>
+								</ModalFooter>
+							</AdminModalContent>
+						</Modal>
+
+						{/* 묶음 편집 모달 */}
+						<BulkUpdateModal
+							isModalOpen={isBulkModalOn}
+							setIsModalOpen={setIsBulkModalOn}
+							bulkIndex={bulkEditingIndex}
+							data={
+								(getAllHistories.data?.data &&
+									getAllHistories.data?.data.filter((his) => bulkEditingIndex.includes(his.id || -1))) ||
+								null
+							}
+							onSave={() => {
+								getAllHistories.refetch();
+							}}
+						/>
+
+						{/* 묶음 편집 액션 바 */}
+						<BulkActionBar
+							isOpen={isActionBarOpen}
+							setIsOpen={setIsActionBarOpen}
+							selectedIds={bulkEditingIndex}
+							onCloseBar={() => {
+								setBulkEditingIndex([]);
+							}}
+							onEdit={() => {
+								setIsBulkModalOn(true);
+								setBulkEditingIndex((prev) => prev.sort((a, b) => a - b));
+							}}
+						/>
 					</Box>
 				</Box>
 			</Stack>

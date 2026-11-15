@@ -148,7 +148,10 @@ export function Songbook() {
 	const [isLoading, setIsLoading] = useState(true);
 	const [isSyncing, setIsSyncing] = useState(false);
 	const [isDBSaving, setIsDBSaving] = useState(false);
-	useAdminLoading(isLoading || isSyncing || isDBSaving, isDBSaving ? "노래책 저장 중" : isSyncing ? "시트 동기화 중" : "노래책 로딩 중");
+	useAdminLoading(
+		isLoading || isSyncing || isDBSaving,
+		isDBSaving ? "노래책 저장 중" : isSyncing ? "시트 동기화 중" : "노래책 로딩 중",
+	);
 	const [searchMode, setSearchMode] = useState<SearchMode>("default");
 
 	// 검색 및 필터 상태
@@ -640,47 +643,61 @@ export function Songbook() {
 
 	return (
 		<Box>
-			<AdminPageHeader title="노래책 관리 에디터" actions={<>
-				{sheetUrlRef.current.length > 0 ? (
-					<IconButton
-						aria-label="구글 시트 열기"
-						icon={<SiGooglesheets />}
-						size="md"
-						variant={"ghost"}
-						onClick={() => {
-							window.open(sheetUrlRef.current, "_blank");
-						}}
-					/>
-				) : null}
-				<Button
-					size="sm"
-					leftIcon={<FiRefreshCw />}
-					colorScheme="teal"
-					variant="outline"
-					isDisabled={isLoading} onClick={handleSyncSheet}
-					isLoading={isSyncing}
-					loadingText="동기화 중"
-				>
-					시트 동기화
-				</Button>
-				<Button size="sm" leftIcon={<FiPlus />} colorScheme="teal" isDisabled={isLoading} onClick={handleAddNewSong}>
-					직접 추가
-				</Button>
-				<Button
-					size="sm"
-					leftIcon={<FiSave />}
-					colorScheme="blue"
-					isDisabled={isLoading} onClick={handleSaveDB}
-					isLoading={isDBSaving}
-					loadingText="저장 중"
-				>
-					DB에 최종 저장
-				</Button>
-			</>}>
+			<AdminPageHeader
+				title="노래책 관리 에디터"
+				actions={
+					<>
+						{sheetUrlRef.current.length > 0 ? (
+							<IconButton
+								aria-label="구글 시트 열기"
+								icon={<SiGooglesheets />}
+								size="md"
+								variant={"ghost"}
+								onClick={() => {
+									window.open(sheetUrlRef.current, "_blank");
+								}}
+							/>
+						) : null}
+						<Button
+							size="sm"
+							leftIcon={<FiRefreshCw />}
+							colorScheme="teal"
+							variant="outline"
+							isDisabled={isLoading}
+							onClick={handleSyncSheet}
+							isLoading={isSyncing}
+							loadingText="동기화 중"
+						>
+							시트 동기화
+						</Button>
+						<Button
+							size="sm"
+							leftIcon={<FiPlus />}
+							colorScheme="teal"
+							isDisabled={isLoading}
+							onClick={handleAddNewSong}
+						>
+							직접 추가
+						</Button>
+						<Button
+							size="sm"
+							leftIcon={<FiSave />}
+							colorScheme="blue"
+							isDisabled={isLoading}
+							onClick={handleSaveDB}
+							isLoading={isDBSaving}
+							loadingText="저장 중"
+						>
+							DB에 최종 저장
+						</Button>
+					</>
+				}
+			>
 				<Flex gap={3} align="center" wrap="wrap">
 					<InputGroup w={{ base: "full", sm: "260px" }} size="sm">
 						<Input
-							aria-label="노래책 제목 또는 가수 검색" placeholder="제목 또는 가수 부분 검색"
+							aria-label="노래책 제목 또는 가수 검색"
+							placeholder="제목 또는 가수 부분 검색"
 							value={searchQuery}
 							onChange={(e) => setSearchQuery(e.target.value)}
 							onKeyDown={(e) => {
@@ -756,7 +773,13 @@ export function Songbook() {
 							))}
 						</MenuList>
 					</Menu>
-					<Button size="sm" leftIcon={<LuClipboardPaste />} colorScheme="teal" isDisabled={isLoading} onClick={handleSheetFilterModal}>
+					<Button
+						size="sm"
+						leftIcon={<LuClipboardPaste />}
+						colorScheme="teal"
+						isDisabled={isLoading}
+						onClick={handleSheetFilterModal}
+					>
 						시트 붙여넣기
 					</Button>
 					<Button
@@ -773,162 +796,183 @@ export function Songbook() {
 					>
 						필터 리셋
 					</Button>
-
 				</Flex>
-				<Box mt={3}><AdminTableHeight value={tableHeight} onChange={setTableHeight} /></Box>
+				<Box mt={3}>
+					<AdminTableHeight value={tableHeight} onChange={setTableHeight} />
+				</Box>
 			</AdminPageHeader>
 			<Text mb={2} color="gray.500" fontSize="sm">
 				검색 결과: {filteredSongs.length} 건
 			</Text>
 
 			{/* 가상화 테이블 영역 */}
-			<Box bg={bgCard} rounded="xl" shadow="sm" border={`1px solid ${borderColor}`} overflowX="auto" sx={{ touchAction: "pan-x pan-y", WebkitOverflowScrolling: "touch" }}>
-					<Box minW="850px">
-				{/* 테이블 헤더 */}
-				<Flex bg={headerBg} borderBottom={`1px solid ${borderColor}`} px={4} py={3} fontWeight="bold" fontSize="sm">
-					{!isTablet && <Box flexShrink={0} w="60px">행</Box>}
-					<Box flexShrink={0} w="100px">상태</Box>
-					{!isTablet && (
-						<>
-							<Box flexShrink={0} w="60px" textAlign="center">
-								공식
+			<Box
+				bg={bgCard}
+				rounded="xl"
+				shadow="sm"
+				border={`1px solid ${borderColor}`}
+				overflowX="auto"
+				sx={{ touchAction: "pan-x pan-y", WebkitOverflowScrolling: "touch" }}
+			>
+				<Box minW="850px">
+					{/* 테이블 헤더 */}
+					<Flex bg={headerBg} borderBottom={`1px solid ${borderColor}`} px={4} py={3} fontWeight="bold" fontSize="sm">
+						{!isTablet && (
+							<Box flexShrink={0} w="60px">
+								행
 							</Box>
-							<Box flexShrink={0} w="60px" textAlign="center">
-								가사
-							</Box>
-						</>
-					)}
-					<Box flex={1} minW={0}>곡 제목 / 아티스트</Box>
-					<Box flexShrink={0} w="100px" textAlign="center">
-						조작
-					</Box>
-				</Flex>
+						)}
+						<Box flexShrink={0} w="100px">
+							상태
+						</Box>
+						{!isTablet && (
+							<>
+								<Box flexShrink={0} w="60px" textAlign="center">
+									공식
+								</Box>
+								<Box flexShrink={0} w="60px" textAlign="center">
+									가사
+								</Box>
+							</>
+						)}
+						<Box flex={1} minW={0}>
+							곡 제목 / 아티스트
+						</Box>
+						<Box flexShrink={0} w="100px" textAlign="center">
+							조작
+						</Box>
+					</Flex>
 
-				{/* 가상화 컨테이너 */}
-				<Box ref={parentRef} h={`${tableHeight}px`} overflowY="auto">
-					<Box position="relative" h={`${rowVirtualizer.getTotalSize()}px`} w="100%">
-						{/* 가상화된 행 렌더링 */}
-						{rowVirtualizer.getVirtualItems().map((virtualRow) => {
-							const song = filteredSongs[virtualRow.index];
-							const isFaded = song.actionStatus === "DELETED" || song.actionStatus === "DISABLED";
-							const rowColorMap = {
-								NEW: greenColor,
-								MODIFIED: yellowColor,
-								UNCHANGED: "transparent",
-							};
+					{/* 가상화 컨테이너 */}
+					<Box ref={parentRef} h={`${tableHeight}px`} overflowY="auto">
+						<Box position="relative" h={`${rowVirtualizer.getTotalSize()}px`} w="100%">
+							{/* 가상화된 행 렌더링 */}
+							{rowVirtualizer.getVirtualItems().map((virtualRow) => {
+								const song = filteredSongs[virtualRow.index];
+								const isFaded = song.actionStatus === "DELETED" || song.actionStatus === "DISABLED";
+								const rowColorMap = {
+									NEW: greenColor,
+									MODIFIED: yellowColor,
+									UNCHANGED: "transparent",
+								};
 
-							return (
-								<Flex
-									key={virtualRow.key}
-									position="absolute"
-									top={0}
-									left={0}
-									w="100%"
-									transform={`translateY(${virtualRow.start}px)`}
-									h={`${virtualRow.size}px`}
-									px={4}
-									align="center"
-									bg={rowColorMap[song.syncStatus]}
-									borderBottom={`1px solid ${borderColor}`}
-									cursor="pointer"
-									_hover={{ bg: fieldHoverBgColor }}
-									onClick={() => handleRowClick(virtualRow.index)}
-								>
-									{!isTablet && <Box flexShrink={0} w="60px">{song.columnData}</Box>}
-									<Stack w="100px" alignItems={"flex-start"}>
-										<Badge
-											colorScheme={
-												song.syncStatus === "NEW" ? "green" : song.syncStatus === "MODIFIED" ? "yellow" : "gray"
-											}
-										>
-											{song.syncStatus}
-										</Badge>
-										<Badge
-											colorScheme={
-												song.actionStatus === "ACTIVE"
-													? "blue"
-													: song.actionStatus === "DELETED"
-														? "red"
-														: song.actionStatus === "DISABLED"
-															? "orange"
-															: "gray"
-											}
-										>
-											{song.actionStatus}
-										</Badge>
-									</Stack>
-									{!isTablet && (
-										<>
-											<Box flexShrink={0} w="60px" textAlign="center">
-												{song.isOfficial && <Icon as={FiCheckCircle} color="blue.500" boxSize={5} />}
-											</Box>
-											<Box flexShrink={0} w="60px" textAlign="center">
-												{!!song.lyric && <Icon as={FiCheckCircle} color="blue.500" boxSize={5} />}
-											</Box>
-										</>
-									)}
-
-									<Box
-										flex={1} minW={0}
-										opacity={isFaded ? 0.5 : 1}
-										textDecoration={song.actionStatus === "DELETED" ? "line-through" : "none"}
+								return (
+									<Flex
+										key={virtualRow.key}
+										position="absolute"
+										top={0}
+										left={0}
+										w="100%"
+										transform={`translateY(${virtualRow.start}px)`}
+										h={`${virtualRow.size}px`}
+										px={4}
+										align="center"
+										bg={rowColorMap[song.syncStatus]}
+										borderBottom={`1px solid ${borderColor}`}
+										cursor="pointer"
+										_hover={{ bg: fieldHoverBgColor }}
+										onClick={() => handleRowClick(virtualRow.index)}
 									>
-										<Text fontWeight="bold">
-											{song.title}{" "}
+										{!isTablet && (
+											<Box flexShrink={0} w="60px">
+												{song.columnData}
+											</Box>
+										)}
+										<Stack w="100px" alignItems={"flex-start"}>
 											<Badge
-												ml={1}
-												colorScheme={song.genre === "K-POP" ? "green" : song.genre === "J-POP" ? "blue" : "yellow"}
+												colorScheme={
+													song.syncStatus === "NEW" ? "green" : song.syncStatus === "MODIFIED" ? "yellow" : "gray"
+												}
 											>
-												{song.genre}
+												{song.syncStatus}
 											</Badge>
-										</Text>
-										<Text fontSize="sm" color="gray.500">
-											{song.artist}
-										</Text>
-									</Box>
-
-									{/* 조작 버튼 구역 */}
-									<Box flexShrink={0} w="100px" textAlign="center">
-										<HStack spacing={1} justify="center" flexDirection={isMobile ? "column" : undefined}>
-											{song.actionStatus === "ACTIVE" ? null : (
-												<IconButton
-													aria-label="Active"
-													icon={<FiCheckCircle />}
-													size="md"
-													variant="ghost"
-													colorScheme="green"
-													onClick={(e) => toggleStatus(e, song.syncId, "ACTIVE")}
-												/>
-											)}
+											<Badge
+												colorScheme={
+													song.actionStatus === "ACTIVE"
+														? "blue"
+														: song.actionStatus === "DELETED"
+															? "red"
+															: song.actionStatus === "DISABLED"
+																? "orange"
+																: "gray"
+												}
+											>
+												{song.actionStatus}
+											</Badge>
+										</Stack>
+										{!isTablet && (
 											<>
-												{song.actionStatus === "DISABLED" ? null : (
-													<IconButton
-														aria-label="Disable"
-														icon={<FiEyeOff />}
-														size="md"
-														variant="ghost"
-														colorScheme="orange"
-														onClick={(e) => toggleStatus(e, song.syncId, "DISABLED")}
-													/>
-												)}
-												{song.actionStatus === "DELETED" ? null : (
-													<IconButton
-														aria-label="Delete"
-														icon={<FiTrash2 />}
-														size="md"
-														variant="ghost"
-														colorScheme="red"
-														onClick={(e) => toggleStatus(e, song.syncId, "DELETED")}
-													/>
-												)}
+												<Box flexShrink={0} w="60px" textAlign="center">
+													{song.isOfficial && <Icon as={FiCheckCircle} color="blue.500" boxSize={5} />}
+												</Box>
+												<Box flexShrink={0} w="60px" textAlign="center">
+													{!!song.lyric && <Icon as={FiCheckCircle} color="blue.500" boxSize={5} />}
+												</Box>
 											</>
-										</HStack>
-									</Box>
-								</Flex>
-							);
-						})}
+										)}
+
+										<Box
+											flex={1}
+											minW={0}
+											opacity={isFaded ? 0.5 : 1}
+											textDecoration={song.actionStatus === "DELETED" ? "line-through" : "none"}
+										>
+											<Text fontWeight="bold">
+												{song.title}{" "}
+												<Badge
+													ml={1}
+													colorScheme={song.genre === "K-POP" ? "green" : song.genre === "J-POP" ? "blue" : "yellow"}
+												>
+													{song.genre}
+												</Badge>
+											</Text>
+											<Text fontSize="sm" color="gray.500">
+												{song.artist}
+											</Text>
+										</Box>
+
+										{/* 조작 버튼 구역 */}
+										<Box flexShrink={0} w="100px" textAlign="center">
+											<HStack spacing={1} justify="center" flexDirection={isMobile ? "column" : undefined}>
+												{song.actionStatus === "ACTIVE" ? null : (
+													<IconButton
+														aria-label="Active"
+														icon={<FiCheckCircle />}
+														size="md"
+														variant="ghost"
+														colorScheme="green"
+														onClick={(e) => toggleStatus(e, song.syncId, "ACTIVE")}
+													/>
+												)}
+												<>
+													{song.actionStatus === "DISABLED" ? null : (
+														<IconButton
+															aria-label="Disable"
+															icon={<FiEyeOff />}
+															size="md"
+															variant="ghost"
+															colorScheme="orange"
+															onClick={(e) => toggleStatus(e, song.syncId, "DISABLED")}
+														/>
+													)}
+													{song.actionStatus === "DELETED" ? null : (
+														<IconButton
+															aria-label="Delete"
+															icon={<FiTrash2 />}
+															size="md"
+															variant="ghost"
+															colorScheme="red"
+															onClick={(e) => toggleStatus(e, song.syncId, "DELETED")}
+														/>
+													)}
+												</>
+											</HStack>
+										</Box>
+									</Flex>
+								);
+							})}
+						</Box>
 					</Box>
-				</Box>
 				</Box>
 			</Box>
 
@@ -1146,7 +1190,16 @@ export default function SongHistoryEditor({ editingSong, setEditingSong }: SongH
 	// editingSong이 null일 경우 렌더링 방어 (Early Return)
 	if (!editingSong) {
 		return (
-			<Flex w="280px" p={4} justify="center" align="center" borderWidth="1px" borderColor={borderColor} borderRadius="md" bg={alternateRowBg}>
+			<Flex
+				w="280px"
+				p={4}
+				justify="center"
+				align="center"
+				borderWidth="1px"
+				borderColor={borderColor}
+				borderRadius="md"
+				bg={alternateRowBg}
+			>
 				<Text fontSize="sm" color={mutedColor}>
 					선택된 곡이 없습니다.
 				</Text>
@@ -1165,6 +1218,7 @@ export default function SongHistoryEditor({ editingSong, setEditingSong }: SongH
 			memo: "",
 			priority: 0,
 			isActive: true,
+			is3dRendered: false,
 		};
 		setModalData(newHistory);
 		setTimeStrStart("00:00");
@@ -1511,16 +1565,24 @@ export default function SongHistoryEditor({ editingSong, setEditingSong }: SongH
 											(높을수록 중요, 7로 설정시 ⭐표시)
 										</Text>
 									</FormControl>
-									<Checkbox
-										flexBasis={"100px"}
-										alignSelf={"flex-end"}
-										isChecked={modalData.isActive}
-										onChange={(e) => {
-											setModalData({ ...modalData, isActive: e.target.checked });
-										}}
-									>
-										활성화
-									</Checkbox>
+									<VStack align="flex-end" justify="flex-end" ml={"auto"} minW="100px">
+										<Checkbox
+											isChecked={modalData.is3dRendered}
+											onChange={(e) => {
+												setModalData({ ...modalData, is3dRendered: e.target.checked });
+											}}
+										>
+											3D
+										</Checkbox>
+										<Checkbox
+											isChecked={modalData.isActive}
+											onChange={(e) => {
+												setModalData({ ...modalData, isActive: e.target.checked });
+											}}
+										>
+											활성화
+										</Checkbox>
+									</VStack>
 								</Flex>
 							</Flex>
 						)}

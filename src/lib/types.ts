@@ -260,6 +260,7 @@ export interface SongHistory extends DefaultDateFields {
 	memo: string;
 	priority: number | null;
 	isActive: boolean;
+	is3dRendered: boolean;
 	hamkubby_id?: number;
 	deletedAt?: string | null;
 }
