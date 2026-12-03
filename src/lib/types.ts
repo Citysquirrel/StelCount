@@ -35,6 +35,7 @@ export interface UserSettingStorage {
 	multiViewStreamOrder?: string[];
 	multiViewKeepOfflinePinned?: boolean;
 	multiViewCompactOffline?: boolean;
+	multiViewAutoOpen?: string[];
 	isCardCompact?: boolean;
 	controllerPos?: string;
 	isFoxUsingFirefox?: boolean;
@@ -142,6 +143,13 @@ export interface MultiViewData {
 	liveTitle?: string | null;
 	liveImageUrl?: string | null;
 	openLive?: boolean;
+	liveState?: {
+		openLive: boolean;
+		sessionId: string | null;
+		openDate: string | null;
+		closeDate: string | null;
+		changedAt: string;
+	};
 	openDate?: string;
 	closeDate?: string;
 	adult?: boolean;
