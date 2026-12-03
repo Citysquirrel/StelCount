@@ -62,6 +62,8 @@ import {
 	MdArrowDownward,
 	MdArrowUpward,
 	MdKeyboardDoubleArrowRight,
+	MdNotificationsActive,
+	MdNotificationsNone,
 	MdOpenInNew,
 	MdRefresh,
 	MdSearch,
@@ -95,6 +97,7 @@ import { naver } from "../lib/functions/platforms";
 import { useConfirmOnExit } from "../lib/hooks/useConfirmOnExit";
 import { useExtensionCheck } from "../lib/hooks/useExtensionCheck";
 import { useMultiView } from "../lib/hooks/useMultiView";
+import { useNotification } from "../lib/hooks/useNotification";
 import { useResponsive } from "../lib/hooks/useResponsive";
 import { CustomStreamsForUS, LiteralUnion, MultiViewData, UserSettingStorage } from "../lib/types";
 import { ExtensionDataModal } from "./MultiView/ExtensionData";
@@ -103,6 +106,26 @@ import { multiViewModalProps } from "./MultiView/modalStyles";
 import { OfflineDisplaySettings, OfflineDisplaySettingsProps, UserSettingModal } from "./MultiView/UserSetting";
 
 const inko = new Inko();
+const MULTIVIEW_TITLE = "StelCount - Multiview";
+const AUTO_OPENED_SESSIONS_KEY = "multiview-auto-opened-sessions";
+
+function readAutoOpenedSessions() {
+	try {
+		const saved = JSON.parse(sessionStorage.getItem(AUTO_OPENED_SESSIONS_KEY) || "{}");
+		if (!saved || typeof saved !== "object" || Array.isArray(saved)) return new Map<string, string>();
+		return new Map(Object.entries(saved).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+	} catch {
+		return new Map<string, string>();
+	}
+}
+
+function writeAutoOpenedSessions(sessions: Map<string, string>) {
+	try {
+		sessionStorage.setItem(AUTO_OPENED_SESSIONS_KEY, JSON.stringify(Object.fromEntries(sessions)));
+	} catch {
+		// 저장소를 쓸 수 없으면 현재 탭 메모리에서만 유지한다.
+	}
+}
 
 export function MultiView() {
 	const navigate = useNavigate();
@@ -115,6 +138,10 @@ export function MultiView() {
 	const [isMenuOpen, setIsMenuOpen] = useState(true);
 	const [chatStream, setChatStream] = useState({ streamId: "", name: "" });
 	const [streams, setStreams] = useState<Stream[]>([]);
+	// 새로고침 뒤에도 수동으로 닫은 방송을 같은 회차에서 다시 열지 않도록 탭 단위로 보관한다.
+	const autoOpenedSessions = useRef<Map<string, string>>(readAutoOpenedSessions());
+	const unseenAutoOpenCount = useRef(0);
+	const { notify } = useNotification();
 	const [configState, setConfigState] = useState<ConfigState>({
 		chatToLeft: false,
 		listOpenerWidth: "32",
@@ -281,8 +308,11 @@ export function MultiView() {
 
 	const handleCloseMenu = () => {
 		setIsMenuOpen(false);
-		clearInterval(intervalRef.current);
-		clearInterval(customIntervalRef.current);
+		// 자동 켜기 채널이 있으면 메뉴를 닫아도 방송 시작 확인을 계속한다.
+		if (!userSetting.multiViewAutoOpen?.length) {
+			clearInterval(intervalRef.current);
+			clearInterval(customIntervalRef.current);
+		}
 		handleCloseSetting();
 	};
 
@@ -331,7 +361,7 @@ export function MultiView() {
 	}, [windowWidth, windowHeight, streams, isInnerChatOpen]);
 
 	useEffect(() => {
-		document.title = "StelCount - Multiview";
+		document.title = MULTIVIEW_TITLE;
 		if (streamsParam) setIsMenuOpen(false);
 
 		return () => {
@@ -371,6 +401,65 @@ export function MultiView() {
 			}),
 		);
 	}, [data, customStreams, streamsParam]);
+
+	useEffect(() => {
+		const enabled = new Set(userSetting.multiViewAutoOpen ?? []);
+		for (const id of autoOpenedSessions.current.keys()) {
+			if (!enabled.has(id)) autoOpenedSessions.current.delete(id);
+		}
+		const sizeBefore = autoOpenedSessions.current.size;
+		const additions: string[] = [];
+		const channels = new Map([...customStreams, ...data].map((stream) => [stream.chzzkId, stream]));
+		for (const stream of channels.values()) {
+			const { chzzkId, liveState } = stream;
+			if (!enabled.has(chzzkId) || !stream.openLive || !liveState?.openLive || !liveState.sessionId) continue;
+			if (autoOpenedSessions.current.get(chzzkId) === liveState.sessionId) continue;
+			// 수동으로 닫은 방송은 같은 회차에서 다시 열지 않는다.
+			autoOpenedSessions.current.set(chzzkId, liveState.sessionId);
+			additions.push(chzzkId);
+		}
+		if (additions.length || autoOpenedSessions.current.size !== sizeBefore) {
+			writeAutoOpenedSessions(autoOpenedSessions.current);
+		}
+		if (!additions.length) return;
+		const selected = [...new Set((streamsParam || "").split(PARAMS_DELIMITER).filter(Boolean))];
+		const next = [...new Set([...selected, ...additions])];
+		if (next.length === selected.length) return;
+		if (document.hidden) {
+			const names = next.slice(selected.length).map((id) => {
+				const channel = channels.get(id);
+				return channel?.channelName || channel?.name || "";
+			});
+			const message = `${names.join(", ")} 방송이 시작됐어요`;
+			const isNotified = notify(message, {
+				body: "멀티뷰에 추가했어요. 클릭하면 멀티뷰로 이동합니다.",
+				icon: "/images/logo.png",
+			});
+			// 알림을 띄울 수 없으면 탭 제목으로 알린다.
+			if (!isNotified) {
+				unseenAutoOpenCount.current += names.length;
+				document.title = `(${unseenAutoOpenCount.current}) ${names.join(", ")} 방송 시작`;
+			}
+		}
+		setSearchParams(
+			(previous) => {
+				const params = new URLSearchParams(previous);
+				params.set(STREAMS_PARAM_NAME, next.join(PARAMS_DELIMITER));
+				return params;
+			},
+			{ replace: true },
+		);
+	}, [data, customStreams, userSetting.multiViewAutoOpen, streamsParam, setSearchParams, notify]);
+
+	useEffect(() => {
+		const restoreTitle = () => {
+			if (document.hidden || unseenAutoOpenCount.current === 0) return;
+			unseenAutoOpenCount.current = 0;
+			document.title = MULTIVIEW_TITLE;
+		};
+		document.addEventListener("visibilitychange", restoreTitle);
+		return () => document.removeEventListener("visibilitychange", restoreTitle);
+	}, []);
 
 	// #region 확장 프로그램에서 전달받은 데이터 처리
 
@@ -561,6 +650,7 @@ export function MultiView() {
 											width={`${frameSize.width}px`}
 											height={`${frameSize.height}px`}
 											aspectRatio={"16 / 9"}
+											allow="autoplay"
 											allowFullScreen
 											scrolling={"no"}
 											frameBorder={"0"}
@@ -815,6 +905,7 @@ function SideMenu({
 	userSetting,
 	setUserSetting,
 }: SideMenuProps) {
+	const { requestPermission } = useNotification();
 	const WIDTH = 320;
 	const OPENER_WIDTH = 32;
 	const listRef = useRef<HTMLDivElement>(null);
@@ -1114,6 +1205,19 @@ function SideMenu({
 							isCompact={isCardCompact}
 							isOfflineCompact={compactOffline && !item.openLive}
 							isBookmarked={isBookmarked}
+							isAutoOpen={userSetting.multiViewAutoOpen?.includes(chzzkId) ?? false}
+							handleAutoOpen={() => {
+								if (!userSetting.multiViewAutoOpen?.includes(chzzkId)) requestPermission(true);
+								setUserSetting((previous) => {
+									const enabled = previous.multiViewAutoOpen ?? [];
+									return {
+										...previous,
+										multiViewAutoOpen: enabled.includes(chzzkId)
+											? enabled.filter((id) => id !== chzzkId)
+											: [...enabled, chzzkId],
+									};
+								});
+							}}
 							searchInputValue={searchInputValue}
 						/>
 					);
@@ -1851,6 +1955,8 @@ function MenuCard({
 	isCompact,
 	isOfflineCompact,
 	isBookmarked,
+	isAutoOpen,
+	handleAutoOpen,
 	searchInputValue,
 }: MenuCardProps) {
 	const {
@@ -1874,6 +1980,7 @@ function MenuCard({
 
 	return (
 		<Card
+			role="group"
 			sx={{
 				borderRadius: ".25rem",
 				background: `linear-gradient(115deg, ${colorCode ? `#${colorCode}77` : "#aaaaaa77"}, rgba(18,18,18,.5) 45.71%)`,
@@ -1924,6 +2031,7 @@ function MenuCard({
 							>
 								{highlight(channelName || "", searchInputValue)}
 							</Text>
+							<MenuCardAutoOpen isAutoOpen={isAutoOpen} name={channelName || item.name} onClick={handleAutoOpen} />
 						</HStack>
 
 						<Text
@@ -2028,6 +2136,42 @@ function MenuCardImage({ liveImageUrl, openLive, adult }: MenuCardImageProps) {
 			)}
 		</Stack>
 	);
+}
+
+function MenuCardAutoOpen({ isAutoOpen, name, onClick }: MenuCardAutoOpenProps) {
+	const label = isAutoOpen ? "자동 켜기 해제" : "방송 시작시 자동 켜기";
+	return (
+		<Tooltip label={label} openDelay={300}>
+			<IconButton
+				variant="ghost"
+				size="xs"
+				minW="20px"
+				height="20px"
+				flexShrink={0}
+				borderRadius="full"
+				fontSize="14px"
+				color={isAutoOpen ? "green.300" : "gray.400"}
+				icon={isAutoOpen ? <MdNotificationsActive /> : <MdNotificationsNone />}
+				aria-label={`${name} 자동 켜기`}
+				aria-pressed={isAutoOpen}
+				// 꺼진 상태는 카드에 마우스를 올리거나 키보드로 이동했을 때만 보인다.
+				opacity={isAutoOpen ? 1 : 0}
+				_groupHover={{ opacity: 1 }}
+				_focusVisible={{ opacity: 1, boxShadow: "outline" }}
+				_hover={{ color: isAutoOpen ? "green.200" : "white", background: "whiteAlpha.200" }}
+				onClick={(event) => {
+					event.stopPropagation();
+					onClick();
+				}}
+			/>
+		</Tooltip>
+	);
+}
+
+interface MenuCardAutoOpenProps {
+	isAutoOpen: boolean;
+	name: string;
+	onClick: () => void;
 }
 
 function MenuCardNumber({ number }: { number: number }) {
@@ -2382,6 +2526,8 @@ interface MenuCardProps {
 	isCompact: boolean;
 	isOfflineCompact: boolean;
 	isBookmarked: boolean;
+	isAutoOpen: boolean;
+	handleAutoOpen: () => void;
 	searchInputValue: string;
 }
 
@@ -2480,3 +2626,4 @@ interface SearchDataLive {
 	channelId: string;
 	livePlaybackJson: string;
 }
+
