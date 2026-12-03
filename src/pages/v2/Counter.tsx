@@ -149,6 +149,13 @@ export default function Counter() {
 		() => [...new Map(allVideos.flatMap((video) => video.tg || []).map((tag) => [counterTagKey(tag), tag])).values()],
 		[allVideos],
 	);
+	// 분류 버튼과 겹치는 태그는 URL로 이미 선택된 경우에만 보여준다.
+	const filterTags = availableTags.filter(
+		(tag) =>
+			tags.includes(counterTagKey(tag)) ||
+			tag.i === undefined ||
+			!(categoryTagIds.cover.has(tag.i) || categoryTagIds.original.has(tag.i)),
+	);
 	const categoryUnavailable = kind !== "all" && !tagCatalog.data;
 	const selectedVideos = useMemo(
 		() => selectCounterVideos(allVideos, { query, kind, tags, sort }, categoryTagIds),
@@ -256,7 +263,7 @@ export default function Counter() {
 								</Text>
 							</Flex>
 							<Stack spacing={3} py={4} mb={2}>
-								<Flex gap={3} wrap="wrap">
+								<Flex gap={{ base: 2, sm: 3 }}>
 									<CounterSearchInput
 										key={selectedMember.uid}
 										query={query}
@@ -266,7 +273,8 @@ export default function Counter() {
 										aria-label="영상 정렬"
 										value={sort}
 										onChange={(event) => updateSort(event.target.value)}
-										w={{ base: "100%", sm: "186px" }}
+										w={{ base: "124px", sm: "186px" }}
+										flexShrink={0}
 										borderColor="var(--obs-line)"
 										borderRadius="10px"
 										fontSize="13px"
@@ -332,12 +340,23 @@ export default function Counter() {
 										</ObservatoryButton>
 									</Flex>
 								)}
-								{!!availableTags.length && (
-									<Flex gap={2} wrap="wrap" align="center" role="group" aria-label="태그 필터">
-										<Text fontSize="11px" color="var(--obs-muted)" mr={1}>
+								{!!filterTags.length && (
+									<Flex
+										gap={2}
+										wrap={{ base: "nowrap", md: "wrap" }}
+										overflowX={{ base: "auto", md: "visible" }}
+										mx={{ base: -4, md: 0 }}
+										px={{ base: 4, md: 0 }}
+										py={{ base: 1, md: 0 }}
+										align="center"
+										role="group"
+										aria-label="태그 필터"
+										sx={{ scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}
+									>
+										<Text fontSize="12px" color="var(--obs-muted)" mr={1} flexShrink={0}>
 											태그 · 모두 포함
 										</Text>
-										{availableTags.map((tag) => {
+										{filterTags.map((tag) => {
 											const key = counterTagKey(tag);
 											const active = tags.includes(key);
 											const colorScheme = tag.cc?.trim() || "gray";
@@ -369,7 +388,9 @@ export default function Counter() {
 													}}
 													_active={{ bg: "color-mix(in srgb, var(--counter-tag-color) 20%, transparent)", boxShadow: "none" }}
 													minH={{ base: "42px", md: "34px" }}
-													fontSize="11px"
+													flexShrink={0}
+													whiteSpace="nowrap"
+													fontSize="12px"
 													px={3}
 													py={1}
 												>
@@ -406,7 +427,7 @@ function CounterSearchInput({ query, onCommit }: { query: string; onCommit: (val
 		if (!composing.current) setDraft(query);
 	}, [query]);
 	return (
-		<InputGroup flex="1 1 220px">
+		<InputGroup flex={1} minW={0}>
 			<InputLeftElement pointerEvents="none" color="var(--obs-muted)">
 				<MdSearch />
 			</InputLeftElement>
@@ -646,7 +667,7 @@ function CounterMembers({
 						<Text
 							px={2}
 							mb={{ base: 0, lg: 2 }}
-							fontSize="10px"
+							fontSize={{ base: "10px", lg: "12px" }}
 							letterSpacing=".03em"
 							color="#9488ab"
 							noOfLines={1}
@@ -677,7 +698,7 @@ function CounterMembers({
 									w={{ base: "88px", lg: "100%" }}
 									h={{ base: "54px", lg: "42px" }}
 									minH={0}
-									fontSize={{ base: "11px", lg: "12px" }}
+									fontSize={{ base: "11px", lg: "13px" }}
 									boxShadow="none"
 									backdropFilter="none"
 									fontWeight={member.uid === selectedId ? "600" : "400"}
@@ -932,7 +953,7 @@ function CounterProfile({
 			position="relative"
 			isolation="isolate"
 			pt={{ base: 2, md: 3 }}
-			pb={{ base: 8, md: 10 }}
+			pb={{ base: 5, md: 10 }}
 		>
 			{symbol && (
 				<Box
@@ -961,14 +982,14 @@ function CounterProfile({
 					bg={avatarFallbackColor(member.uid)}
 				/>
 				<Box minW={0}>
-					<Text color="var(--obs-accent)" fontSize="11px">
+					<Text color="var(--obs-accent)" fontSize="12px">
 						{member.gps?.map(counterGroupLabel).join(" / ") || "미분류"}
 					</Text>
 					<Heading as="h1" fontSize={{ base: "26px", md: "34px" }} letterSpacing="-.04em" fontWeight="500" mt={1}>
 						{member.n}
 					</Heading>
 					<Flex gap={2} align="center" wrap="wrap" mt={2}>
-						<Flex align="center" gap={1} color="var(--obs-muted)" fontSize="11px">
+						<Flex align="center" gap={1} color="var(--obs-muted)" fontSize="12px">
 							<MdHome aria-hidden="true" />
 							<Text role="status">첫화면 · {homeMember?.n || "미지정"}</Text>
 						</Flex>
@@ -976,7 +997,7 @@ function CounterProfile({
 							onClick={onSetHome}
 							isDisabled={isHome}
 							leftIcon={isHome ? <MdCheck aria-hidden="true" /> : undefined}
-							fontSize="11px"
+							fontSize="12px"
 							px={2}
 							py={1}
 							minH="28px"
@@ -1002,7 +1023,7 @@ function CounterProfile({
 				</Box>
 			</Flex>
 			{(channels.length > 0 || (!!member.czi?.trim() && followers !== null)) && (
-				<Flex gap={{ base: 5, md: 8 }} wrap="wrap" mt={7}>
+				<Flex gap={{ base: 5, md: 8 }} wrap="wrap" mt={{ base: 5, md: 7 }}>
 					{channels.map(({ id, handle, count, index }) => (
 						<Link
 							key={`${id}-${index}`}
@@ -1012,7 +1033,7 @@ function CounterProfile({
 							borderLeft="1px solid #c1a4ef40"
 							_hover={{ color: "var(--obs-accent)", textDecoration: "none" }}
 						>
-							<Flex align="center" gap={2} fontSize="11px" color="var(--obs-muted)">
+							<Flex align="center" gap={2} fontSize="12px" color="var(--obs-muted)">
 								<Box as={index ? SiYoutubemusic : FaYoutube} boxSize="16px" color="#ed949e" aria-hidden="true" />
 								<Text>YouTube {index ? `뮤직 채널${index > 1 ? ` ${index}` : ""}` : "채널"}</Text>
 								<MdOpenInNew aria-hidden="true" />
@@ -1025,7 +1046,7 @@ function CounterProfile({
 								>
 									{numberToLocaleString(count!)}
 								</Text>
-								<Text fontSize="10px" color="var(--obs-muted)">
+								<Text fontSize="12px" color="var(--obs-muted)">
 									구독자
 								</Text>
 							</Flex>
@@ -1039,7 +1060,7 @@ function CounterProfile({
 							borderLeft="1px solid #c1a4ef40"
 							_hover={{ color: "var(--obs-accent)", textDecoration: "none" }}
 						>
-							<Flex align="center" gap={2} fontSize="11px" color="var(--obs-muted)">
+							<Flex align="center" gap={2} fontSize="12px" color="var(--obs-muted)">
 								<ImageV2
 									src="/images/i_chzzk_1.png"
 									boxSize="16px"
@@ -1060,7 +1081,7 @@ function CounterProfile({
 								>
 									{numberToLocaleString(followers)}
 								</Text>
-								<Text fontSize="10px" color="var(--obs-muted)">
+								<Text fontSize="12px" color="var(--obs-muted)">
 									팔로워
 								</Text>
 							</Flex>
@@ -1101,7 +1122,7 @@ function CounterVideo({ video, now }: { video: YoutubeMusicDataV2; now: number }
 					justify={{ base: "flex-start", md: "flex-end" }}
 					gap={1.5}
 					color="#edc78f"
-					fontSize="11px"
+					fontSize="13px"
 					title={`${source ? `${source} · ` : ""}${homeDate(record!.at)}`}
 				>
 					<Box flexShrink={0} pt="2px">
@@ -1211,11 +1232,11 @@ function CounterVideo({ video, now }: { video: YoutubeMusicDataV2; now: number }
 								{title}
 							</Heading>
 						</Link>
-						<Text fontSize="12px" color="var(--obs-muted)" mt={2}>
+						<Text fontSize="13px" color="var(--obs-muted)" mt={2}>
 							{homeDate(premiere ? video.sst : video.pa)} · {premiere ? "공개" : "게시"}
 						</Text>
 						{!premiere && !!video.pa && (
-							<Text fontSize="12px" color="var(--obs-muted)">
+							<Text fontSize="13px" color="var(--obs-muted)">
 								{elapsedTimeText(parseV2Time(video.pa))}
 							</Text>
 						)}
@@ -1225,7 +1246,7 @@ function CounterVideo({ video, now }: { video: YoutubeMusicDataV2; now: number }
 							align="center"
 							gap={1.5}
 							justify={{ base: "flex-start", md: "flex-end" }}
-							fontSize="11px"
+							fontSize="12px"
 							color="var(--obs-muted)"
 						>
 							<FaYoutube aria-hidden="true" />
@@ -1237,13 +1258,14 @@ function CounterVideo({ video, now }: { video: YoutubeMusicDataV2; now: number }
 						<Box display={{ base: "none", md: "block" }}>{milestoneSummary}</Box>
 					</Box>
 				</Flex>
-				{!premiere && <CounterMetrics count={video.vc} likes={video.lc} updatedAt={video.cua} />}
-				<Flex gap={4} mt={3} fontSize="11px" color="var(--obs-muted)" wrap="wrap">
+				{!premiere && <CounterGoalProgress count={video.vc} />}
+				<Flex columnGap={4} rowGap={1} mt={3} fontSize="12px" color="var(--obs-muted)" wrap="wrap">
 					<Link href={youtube.musicUrl(video.vi)!} isExternal display="inline-flex" alignItems="center" gap={1.5}>
 						<SiYoutubemusic aria-hidden="true" />
 						YouTube Music
 						<MdOpenInNew aria-hidden="true" />
 					</Link>
+					{!premiere && <CounterStats likes={video.lc} updatedAt={video.cua} />}
 					{!premiere && video.dt.length > 0 && (
 						<Text>본편 + 연결 영상 합계 {total === null ? "집계 대기" : homeCount(String(total))}</Text>
 					)}
@@ -1283,7 +1305,10 @@ function CounterVideo({ video, now }: { video: YoutubeMusicDataV2; now: number }
 											)}
 											<Text color="#e2cef9">{homeCount(detail.vc)}</Text>
 										</Flex>
-										<CounterMetrics count={detail.vc} likes={detail.lc} updatedAt={detail.cua} />
+										<CounterGoalProgress count={detail.vc} />
+										<Flex gap={3} mt={2} wrap="wrap" fontSize="12px" color="var(--obs-muted)">
+											<CounterStats likes={detail.lc} updatedAt={detail.cua} />
+										</Flex>
 									</Box>
 								))}
 							</Stack>
@@ -1295,35 +1320,41 @@ function CounterVideo({ video, now }: { video: YoutubeMusicDataV2; now: number }
 	);
 }
 
-function CounterMetrics({ count, likes, updatedAt }: { count?: string; likes?: string; updatedAt?: number }) {
+function CounterGoalProgress({ count }: { count?: string }) {
 	const goal = counterGoal(count);
+	if (!goal) return null;
+	// 막대는 직전 목표부터 다음 목표까지의 진행도를 나타낸다.
+	const start = goal.target - goal.step;
 	return (
-		<Box mt={3}>
-			{goal && (
-				<Box maxW="460px">
-					<Flex justify="space-between" align="baseline" gap={3} fontSize="11px" mb={1.5} wrap="wrap">
-						<Text color="var(--obs-muted)">다음 목표 {numberToLocaleString(goal.target)}회</Text>
-						<Text color="#d4bce9">{numberToLocaleString(goal.remaining)}회 남음</Text>
-					</Flex>
-					<Box
-						role="progressbar"
-						aria-label="다음 조회수 목표"
-						aria-valuenow={goal.count}
-						aria-valuemin={0}
-						aria-valuemax={goal.target}
-						h="3px"
-						bg="#c1a4ef18"
-						borderRadius="full"
-					>
-						<Box h="100%" w={`${(goal.count / goal.target) * 100}%`} bg="#a88fc2" borderRadius="full" />
-					</Box>
-				</Box>
-			)}
-			<Flex gap={3} mt={2} wrap="wrap" fontSize="10px" color="var(--obs-muted)">
-				{counterValue(likes) !== null && <Text>좋아요 {numberToLocaleString(counterValue(likes)!)}</Text>}
-				{!!updatedAt && <Text>집계 {homeDate(updatedAt)}</Text>}
+		<Box mt={3} maxW="460px">
+			<Flex justify="space-between" align="baseline" columnGap={3} fontSize="13px" mb={1.5} wrap="wrap">
+				<Text color="var(--obs-muted)">다음 목표 {numberToLocaleString(goal.target)}회</Text>
+				<Text color="#e2cef9" fontSize="14px" fontWeight="500" sx={{ fontVariantNumeric: "tabular-nums" }}>
+					{numberToLocaleString(goal.remaining)}회 남음
+				</Text>
 			</Flex>
+			<Box
+				role="progressbar"
+				aria-label="다음 조회수 목표"
+				aria-valuenow={goal.count}
+				aria-valuemin={start}
+				aria-valuemax={goal.target}
+				h="4px"
+				bg="#c1a4ef24"
+				borderRadius="full"
+			>
+				<Box h="100%" w={`${((goal.count - start) / goal.step) * 100}%`} bg="#a88fc2" borderRadius="full" />
+			</Box>
 		</Box>
 	);
 }
 
+function CounterStats({ likes, updatedAt }: { likes?: string; updatedAt?: number }) {
+	const likeCount = counterValue(likes);
+	return (
+		<>
+			{likeCount !== null && <Text>좋아요 {numberToLocaleString(likeCount)}</Text>}
+			{!!updatedAt && <Text>집계 {homeDate(updatedAt)}</Text>}
+		</>
+	);
+}
