@@ -20,6 +20,10 @@ const Stellar = lazy(() => import("./pages/Admin/Stellar").then((m) => ({ defaul
 const Video = lazy(() => import("./pages/Admin/Video").then((m) => ({ default: m.Video })));
 const Songbook = lazy(() => import("./pages/Admin/Songbook").then((m) => ({ default: m.Songbook })));
 const Setting = lazy(() => import("./pages/Admin/Setting").then((m) => ({ default: m.Setting })));
+const SongTimeline = lazy(() => import("./pages/Admin/SongTimeline").then((m) => ({ default: m.SongTimeline })));
+const SongTimelineDetails = lazy(() =>
+	import("./pages/Admin/SongTimeline/Details").then((m) => ({ default: m.SongTimelineDetails })),
+);
 const Feedback = lazy(() => import("./pages/Admin/Feedback").then((m) => ({ default: m.Feedback })));
 
 function PageRedirect({ to }: { to: string }) {
@@ -72,6 +76,8 @@ export const routeObj: RouteObject[] = [
 						path: "song-history",
 						element: <SongHistoryComponent />,
 					},
+					{ path: "song-timeline", element: <SongTimeline /> },
+					{ path: "song-timeline/:videoId", element: <SongTimelineDetails /> },
 					{
 						path: "setting",
 						element: <Setting />,

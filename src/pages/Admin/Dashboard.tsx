@@ -39,6 +39,8 @@ const methodStyles: Record<YouTubeMethodUsage["key"], { label: string; color: st
 	playlist_items: { label: "playlistItems.list", color: "#8fbaf3" },
 	channel_list: { label: "channels.list", color: "#80d5c5" },
 	playlist_list: { label: "playlists.list", color: "#c1a4ef" },
+	comment_threads: { label: "commentThreads.list", color: "#e8718f" },
+	comment_list: { label: "comments.list", color: "#b5b04c" },
 };
 const methodKeys = Object.keys(methodStyles) as YouTubeMethodUsage["key"][];
 const visitDualAxisRatio = 5;

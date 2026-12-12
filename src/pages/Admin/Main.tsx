@@ -3,7 +3,7 @@ import { CustomLink } from "@/components/Link";
 import { ObservatoryButton } from "@/components/layout/Observatory";
 import { Box, Drawer, DrawerContent, DrawerOverlay, Flex, HStack, IconButton, Text, Tooltip, VStack, useMediaQuery, useToast } from "@chakra-ui/react";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { FiBook, FiHome, FiMenu, FiMessageSquare, FiMusic, FiRefreshCw, FiSettings, FiUsers, FiVideo, FiYoutube } from "react-icons/fi";
+import { FiBook, FiHome, FiList, FiMenu, FiMessageSquare, FiMusic, FiRefreshCw, FiSettings, FiUsers, FiVideo, FiYoutube } from "react-icons/fi";
 import { Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../../lib/hooks/useAuth";
 import { NotExist } from "../NotExist";
@@ -17,6 +17,7 @@ const navigation = [
 	{ path: "video", label: "영상 관리", icon: FiYoutube },
 	{ path: "songbook", label: "노래책 관리", icon: FiBook },
 	{ path: "song-history", label: "가창 기록", icon: FiMusic },
+	{ path: "song-timeline", label: "타임라인 검수", icon: FiList },
 	{ path: "feedback", label: "피드백 관리", icon: FiMessageSquare },
 	{ path: "setting", label: "시스템 설정", icon: FiSettings },
 ];
@@ -69,7 +70,7 @@ function AdminWorkspace() {
 	if (isAuthLoading) return null;
 	if (!isLogin || !isAdmin) return <NotExist />;
 
-	const currentTitle = navigation.find(({ path }) => location.pathname === `/admin/${path}`)?.label || "관리자";
+	const currentTitle = navigation.find(({ path }) => location.pathname === `/admin/${path}` || location.pathname.startsWith(`/admin/${path}/`))?.label || "관리자";
 	const isPlaylistRunning = renewal.isStarting || renewal.progress?.status === "running";
 	const sidebar = (
 			<Flex as="aside" aria-label="관리자 사이드바" direction="column" w={isMobile ? "full" : sidebarExpanded ? "240px" : "64px"}

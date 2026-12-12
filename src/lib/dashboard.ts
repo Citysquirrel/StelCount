@@ -1,8 +1,8 @@
 import { DefaultResponseData } from "./functions/fetch";
 
 export interface YouTubeMethodUsage {
-	key: "video_list" | "playlist_items" | "channel_list" | "playlist_list";
-	method: "videos.list" | "playlistItems.list" | "channels.list" | "playlists.list";
+	key: "video_list" | "playlist_items" | "channel_list" | "playlist_list" | "comment_threads" | "comment_list";
+	method: "videos.list" | "playlistItems.list" | "channels.list" | "playlists.list" | "commentThreads.list" | "comments.list";
 	unitsPerRequest: number;
 	requests: number;
 	estimatedQuotaUnits: number;

@@ -22,7 +22,7 @@ export function AdminLoadingPopup({ message = "데이터를 불러오는 중입�
 
 export function AdminLoadingProvider({ children }: PropsWithChildren) {
 	const [messages, setMessages] = useState<Record<string, string>>({});
-	const fetching = useIsFetching({ predicate: (query) => query.queryKey[0] === "admin" && query.getObserversCount() > 0 });
+	const fetching = useIsFetching({ predicate: (query) => query.queryKey[0] === "admin" && !query.meta?.silent && query.getObserversCount() > 0 });
 	const mutating = useIsMutating();
 	const report = useCallback((id: string, message?: string) => {
 		setMessages((previous) => {
