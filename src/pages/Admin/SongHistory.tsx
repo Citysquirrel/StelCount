@@ -95,6 +95,8 @@ export function SongHistoryComponent() {
 	const [isTimeFormat, setIsTimeFormat] = useState<boolean>(true);
 	const [timeStrStart, setTimeStrStart] = useState<string>("");
 	const [timeStrEnd, setTimeStrEnd] = useState<string>("");
+	const [isEndLinked, setIsEndLinked] = useState(false);
+	const linkedDurationRef = useRef<number | null>(null);
 
 	const [songbookSelectorValue, setSongbookSelectorValue] = useState("");
 	const selectorRef = useRef(null);
@@ -397,7 +399,7 @@ export function SongHistoryComponent() {
 
 	// MARK: - time text handler
 	const handleChangeTimeText =
-		(setState: React.Dispatch<React.SetStateAction<string>>) => (e: React.ChangeEvent<HTMLInputElement>) => {
+		(setState: (value: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
 			const rawValue = e.target.value;
 
 			// 한글 입력에 의한 글자 씹힘 방지
@@ -443,6 +445,22 @@ export function SongHistoryComponent() {
 
 			setState(finalValue);
 		};
+
+	const toSeconds = (text: string) => (isTimeFormat ? parseTimeToSeconds(text) : text.trim() ? Number(text) : null);
+
+	// 입력 중간값에 종료가 틀어지지 않도록 시작 칸에 들어올 때의 길이를 기준으로 삼는다.
+	const handleStartFocus = () => {
+		const end = toSeconds(timeStrEnd);
+		const duration = end === null ? 0 : end - (toSeconds(timeStrStart) ?? 0);
+		linkedDurationRef.current = duration > 0 ? duration : null;
+	};
+
+	const handleStartChange = (value: string) => {
+		setTimeStrStart(value);
+		if (!isEndLinked || linkedDurationRef.current === null) return;
+		const end = (toSeconds(value) ?? 0) + linkedDurationRef.current;
+		setTimeStrEnd(isTimeFormat ? formatTime(end) : String(end));
+	};
 
 	const handleToggleFormat = (checked: boolean) => {
 		setIsTimeFormat(checked);
@@ -1071,7 +1089,8 @@ export function SongHistoryComponent() {
 																		type={isTimeFormat ? "text" : "number"}
 																		placeholder={isTimeFormat ? "예) 01:25" : "예) 85"}
 																		value={timeStrStart || ""}
-																		onChange={handleChangeTimeText(setTimeStrStart)}
+																		onFocus={handleStartFocus}
+																		onChange={handleChangeTimeText(handleStartChange)}
 																	/>
 																</FormControl>
 																<FormControl>
@@ -1087,6 +1106,14 @@ export function SongHistoryComponent() {
 																	/>
 																</FormControl>
 															</Grid>
+															<Checkbox
+																size="sm"
+																mt={3}
+																isChecked={isEndLinked}
+																onChange={(e) => setIsEndLinked(e.target.checked)}
+															>
+																시작을 바꾸면 종료도 같은 만큼 이동
+															</Checkbox>
 														</Box>
 
 														<HStack flex={1} minW={0}>

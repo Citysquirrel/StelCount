@@ -59,6 +59,7 @@ import { createHistoryId, formatDateToYYYYMMDD, formatTime, parseTimeToSeconds }
 import useColor from "../../lib/hooks/useColor";
 import { LiteralUnion, SongHistory } from "@/lib/types";
 import VALIDATION from "@/lib/functions/validation";
+import SongFieldInput from "./Songbook/SongFieldInput";
 import { displayPriority } from "@/lib/functions/display";
 import { youtube } from "@/lib/functions/platforms";
 
@@ -164,6 +165,14 @@ export function Songbook() {
 	// 모달 (에디터) 상태
 	const [isModalOpen, setIsModalOpen] = useState(false);
 	const [editingSong, setEditingSong] = useState<SongData | null>(null);
+	const editingSyncId = editingSong?.syncId;
+	const suggestedSongs = useMemo(
+		() =>
+			editingSyncId === undefined
+				? []
+				: songs.filter((song) => song.actionStatus !== "DELETED" && song.syncId !== editingSyncId),
+		[songs, editingSyncId],
+	);
 	const [editingIndex, setEditingIndex] = useState<number | null>(null);
 
 	// 모달 (시트 붙여넣기 에디터) 상태
@@ -996,16 +1005,20 @@ export function Songbook() {
 									<Flex gap={4}>
 										<FormControl flex={2}>
 											<FormLabel>곡 제목</FormLabel>
-											<Input
+											<SongFieldInput
+												field="title"
+												songs={suggestedSongs}
 												value={editingSong.title}
-												onChange={(e) => setEditingSong({ ...editingSong, title: e.target.value })}
+												onChange={(value) => setEditingSong({ ...editingSong, title: value })}
 											/>
 										</FormControl>
 										<FormControl flex={1}>
 											<FormLabel>아티스트</FormLabel>
-											<Input
+											<SongFieldInput
+												field="artist"
+												songs={suggestedSongs}
 												value={editingSong.artist}
-												onChange={(e) => setEditingSong({ ...editingSong, artist: e.target.value })}
+												onChange={(value) => setEditingSong({ ...editingSong, artist: value })}
 											/>
 										</FormControl>
 									</Flex>

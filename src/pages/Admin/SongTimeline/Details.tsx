@@ -403,7 +403,7 @@ function DetailsContent({ videoId }: { videoId: string }) {
 					alignSelf="start"
 					position="sticky"
 					top="-8px"
-					maxH="calc(100dvh - 168px)"
+					maxH="calc(100dvh - 184px)"
 				>
 					<VideoPlayer ref={playerRef} videoId={videoId} />
 					<CommentPanel
@@ -496,6 +496,9 @@ function DetailsContent({ videoId }: { videoId: string }) {
 									>
 										{formatStart(record.start ?? 0)}
 									</Button>
+									{record.end !== null && record.end > 0 && (
+										<Text color={mutedColor}>~ {formatStart(record.end)}</Text>
+									)}
 									<Text flex={1} minW={0}>
 										{songName(record.hamkubbyId)}
 									</Text>

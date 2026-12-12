@@ -123,7 +123,8 @@ function RowItem({ row, player, videoIs3d, songMap, records, takenRecordIds, onC
 		const difference = start === null ? 0 : start - (record.start ?? 0);
 		const suffix = difference ? ` (${difference > 0 ? "+" : "−"}${Math.abs(difference)}초)` : "";
 		const title = songMap.get(record.hamkubbyId)?.title ?? `곡 #${record.hamkubbyId}`;
-		return `${formatStart(record.start ?? 0)} ${title}${suffix}`;
+		const range = `${formatStart(record.start ?? 0)}${record.end ? ` ~ ${formatStart(record.end)}` : ""}`;
+		return `${range} ${title}${suffix}`;
 	};
 	const autoRecord = isAutoCurrent ? savedRecord : undefined;
 	const autoLabel = autoRecord
@@ -319,7 +320,19 @@ function RowItem({ row, player, videoIs3d, songMap, records, takenRecordIds, onC
 							title={`시작 시간을 기존 기록(${formatStart(recordStart)})에 맞춥니다.`}
 							onClick={() => onChange(row.key, { startText: formatStart(recordStart) })}
 						>
-							기록 시간으로
+							시작 {formatStart(recordStart)} 가져오기
+						</Button>
+					)}
+					{recordEnd !== null && recordEnd > 0 && recordEnd !== end && (
+						<Button
+							size="sm"
+							variant="outline"
+							flexShrink={0}
+							aria-label={`${name} 종료 시간을 기존 기록(${formatStart(recordEnd)})에서 가져오기`}
+							title="기존 기록의 종료 시간을 넣습니다. 비워 두어도 기존 값은 그대로 남습니다."
+							onClick={() => onChange(row.key, { endText: formatStart(recordEnd) })}
+						>
+							종료 {formatStart(recordEnd)} 가져오기
 						</Button>
 					)}
 					<Input

@@ -67,7 +67,7 @@ export default function CommentPanel({
 			display="flex"
 			flexDirection="column"
 		>
-			<Box bg={headerBg} roundedTop="xl" p={3} borderBottom="1px solid" borderColor={borderColor}>
+			<Box bg={headerBg} roundedTop="xl" p={3} borderBottom="1px solid" borderColor={borderColor} flexShrink={0}>
 				<Text fontWeight="semibold" fontSize="sm">
 					댓글 원문
 				</Text>
@@ -98,7 +98,8 @@ export default function CommentPanel({
 					<Box
 						key={comment.commentId}
 						p={3}
-						minH="120px"
+						// 넓은 화면에서는 높이가 정해져 있어 본문이 줄어야 아래 버튼이 패널 안에 남는다.
+						minH={{ base: "120px", xl: 0 }}
 						flex={{ xl: "1 1 auto" }}
 						maxH={{ base: "320px", xl: "none" }}
 						overflowY="auto"
@@ -118,6 +119,7 @@ export default function CommentPanel({
 						justify="space-between"
 						align="center"
 						wrap="wrap"
+						flexShrink={0}
 					>
 						<Checkbox
 							size="sm"

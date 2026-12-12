@@ -22,6 +22,7 @@ import {
 } from "@chakra-ui/react";
 import { FormEvent, useState } from "react";
 import { MdSearch, MdSwapVert } from "react-icons/md";
+import SongFieldInput from "../Songbook/SongFieldInput";
 import { PickerSong } from "./SongPicker";
 
 export interface CreatedSong {
@@ -35,6 +36,7 @@ interface SongRegisterProps {
 	title: string;
 	artist: string;
 	context: string;
+	songs: PickerSong[];
 	onClose: () => void;
 	onCreated: (song: CreatedSong) => void;
 }
@@ -42,7 +44,7 @@ interface SongRegisterProps {
 const GENRES = ["K-POP", "J-POP", "POP"];
 const CHEESES = ["잘몰라", "일반곡", "피토곡", "우엑곡", "숙제곡"];
 
-export function SongRegister({ title, artist, context, onClose, onCreated }: SongRegisterProps) {
+export function SongRegister({ title, artist, context, songs, onClose, onCreated }: SongRegisterProps) {
 	const { mutedColor } = useColor();
 	const toast = useToast();
 	const [song, setSong] = useState({ title, artist, genre: "", cheese: "잘몰라", notes: "" });
@@ -87,10 +89,12 @@ export function SongRegister({ title, artist, context, onClose, onCreated }: Son
 					<ModalBody display="grid" gap={4}>
 						<FormControl isRequired>
 							<FormLabel fontSize="sm">곡명</FormLabel>
-							<Input
+							<SongFieldInput
+								field="title"
+								songs={songs}
 								maxLength={255}
 								value={song.title}
-								onChange={(event) => setSong({ ...song, title: event.target.value })}
+								onChange={(value) => setSong({ ...song, title: value })}
 							/>
 						</FormControl>
 						<Flex justify="center" gap={2}>
@@ -115,10 +119,12 @@ export function SongRegister({ title, artist, context, onClose, onCreated }: Son
 						</Flex>
 						<FormControl isRequired>
 							<FormLabel fontSize="sm">가수</FormLabel>
-							<Input
+							<SongFieldInput
+								field="artist"
+								songs={songs}
 								maxLength={255}
 								value={song.artist}
-								onChange={(event) => setSong({ ...song, artist: event.target.value })}
+								onChange={(value) => setSong({ ...song, artist: value })}
 							/>
 						</FormControl>
 						<Flex gap={4}>

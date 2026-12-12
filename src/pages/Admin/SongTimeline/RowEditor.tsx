@@ -246,6 +246,7 @@ export default function RowEditor({
 					title={target.title}
 					artist={target.artist}
 					context={target.original?.rawLine ?? ""}
+					songs={songbook}
 					onCreated={(song) => {
 						onSongCreated(song);
 						selectSong(song.id);
