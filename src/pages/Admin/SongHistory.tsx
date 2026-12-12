@@ -61,6 +61,7 @@ import useColor from "../../lib/hooks/useColor";
 import { Genre } from "./Songbook";
 import BulkActionBar from "./SongHistory/BulkActionBar";
 import BulkUpdateModal from "./SongHistory/BulkModal";
+import { findHistoryIssues, historyIssues, type HistoryIssue } from "./SongHistory/issues";
 
 interface MinifiedSongData {
 	i: number;
@@ -84,6 +85,7 @@ export function SongHistoryComponent() {
 	// 필터 상태
 	const [searchQuery, setSearchQuery] = useState("");
 	const [sort, setSort] = useState<string>("sungAt_desc");
+	const [issueFilter, setIssueFilter] = useState<HistoryIssue | "">("");
 
 	// 모달 (에디터) 상태
 	const [isModalOpen, setIsModalOpen] = useState(false);
@@ -154,10 +156,21 @@ export function SongHistoryComponent() {
 		return songbookMap.get(editingHistory.hamkubby_id || -1);
 	}, [editingHistory, songbookMap]);
 
+	const issuesByHistory = useMemo(
+		() => findHistoryIssues(historyData, getAllSongbookData.data ? songbookMap : null),
+		[historyData, getAllSongbookData.data, songbookMap],
+	);
+	const issueCounts = useMemo(() => {
+		const counts = new Map<HistoryIssue, number>();
+		issuesByHistory.forEach((issues) => issues.forEach((issue) => counts.set(issue, (counts.get(issue) ?? 0) + 1)));
+		return counts;
+	}, [issuesByHistory]);
+
 	// MARK: - filteredData
 	const filteredData = useMemo(() => {
 		return historyData
 			.filter((his) => {
+				if (issueFilter && !issuesByHistory.get(his)?.has(issueFilter)) return false;
 				const songbookData = songbookMap.get(his.hamkubby_id || -1);
 				const normalizedQuery = normalizeKeyword(searchQuery);
 
@@ -187,13 +200,14 @@ export function SongHistoryComponent() {
 						return 0;
 				}
 			});
-	}, [historyData, searchQuery, songbookMap, sort]);
+	}, [historyData, searchQuery, songbookMap, sort, issueFilter, issuesByHistory]);
 
 	// sungAt과 youtubeId가 일치하지 않는 개체가 있는 경우를 위한 set
 	const invalidSungAtSet = useMemo(() => {
 		const videoIdGroupMap = new Map<string, Set<string | null>>();
 
-		filteredData.forEach((his) => {
+		// 걸러진 목록이 아니라 전체 기록으로 판단해야 필터를 켜도 표시가 달라지지 않는다.
+		historyData.forEach((his) => {
 			const sungAt = his.sungAt;
 			if (!sungAt) return;
 
@@ -214,7 +228,7 @@ export function SongHistoryComponent() {
 		});
 
 		return invalidSet;
-	}, [filteredData]);
+	}, [historyData]);
 
 	const parentRef = useRef<HTMLDivElement>(null);
 
@@ -230,6 +244,24 @@ export function SongHistoryComponent() {
 		setIsEditingMode((prev) => !prev);
 	};
 
+	// 편집 창에 기록을 채운다. 시간 칸은 따로 들고 있으므로 기록을 바꿀 때마다 함께 바꿔야 한다.
+	const openEditor = (index: number) => {
+		const history = filteredData[index];
+		if (!history) return;
+		setTimeStrStart(isTimeFormat ? formatTime(history.start) || "00:00" : String(history.start || 0));
+		setTimeStrEnd(
+			isTimeFormat
+				? formatTime(history.end)
+				: history.end !== undefined && history.end !== null
+					? String(history.end)
+					: "",
+		);
+		setEditingHistory({ ...history, sungAt: formatDateToYYYYMMDD(history.sungAt || "") });
+		setEditingIndex(index);
+		setSongbookSelectorValue("");
+		setIsSelectorOpen(false);
+	};
+
 	// 행 클릭 시 상세 모달 열기
 	const handleRowClick = (index: number, id: number | undefined) => {
 		if (!id) {
@@ -242,29 +274,8 @@ export function SongHistoryComponent() {
 				draggingType === "uncheck" ? prev.filter((p) => p !== id) : prev.includes(id) ? prev : [...prev, id],
 			);
 		} else {
-			const currentVideoData = filteredData[index];
-
-			setTimeStrStart(
-				isTimeFormat ? formatTime(currentVideoData.start) || "00:00" : String(currentVideoData.start || 0),
-			);
-			setTimeStrEnd(
-				isTimeFormat
-					? formatTime(currentVideoData.end)
-					: currentVideoData.end !== undefined && currentVideoData.end !== null
-						? String(currentVideoData.end)
-						: "",
-			);
-
-			setEditingHistory({
-				...currentVideoData,
-
-				id: id,
-				sungAt: formatDateToYYYYMMDD(currentVideoData.sungAt || ""),
-			});
-			setEditingIndex(index);
+			openEditor(index);
 			setIsModalOpen(true);
-			setSongbookSelectorValue("");
-			setIsSelectorOpen(false);
 		}
 	};
 
@@ -294,17 +305,11 @@ export function SongHistoryComponent() {
 
 	const handleModalPageUp = () => {
 		if (editingIndex === null || isPageStart) return;
-		const nextIndex = editingIndex - 1;
-		setEditingIndex(nextIndex);
-		const prev = filteredData[nextIndex];
-		setEditingHistory({ ...prev, id: prev.id });
+		openEditor(editingIndex - 1);
 	};
 	const handleModalPageDown = () => {
 		if (editingIndex === null || isPageEnd) return;
-		const nextIndex = editingIndex + 1;
-		setEditingIndex(nextIndex);
-		const prev = filteredData[nextIndex];
-		setEditingHistory({ ...prev, id: prev.id });
+		openEditor(editingIndex + 1);
 	};
 
 	// 버튼 핸들러
@@ -615,8 +620,32 @@ export function SongHistoryComponent() {
 							<option value="id_desc">ID 내림차순</option>
 							<option value="id_asc">ID 오름차순</option>
 						</Select>
+						<Select
+							aria-label="가창 기록 점검 항목"
+							w={{ base: "full", sm: "240px" }}
+							size="sm"
+							value={issueFilter}
+							onChange={(e) => {
+								setIssueFilter(e.target.value as HistoryIssue | "");
+								// 화면에서 사라진 기록이 선택된 채 일괄 편집되지 않게 한다.
+								setBulkEditingIndex([]);
+								parentRef.current?.scrollTo({ top: 0 });
+							}}
+						>
+							<option value="">점검 항목: 전체 기록 ({historyData.length})</option>
+							{(Object.keys(historyIssues) as HistoryIssue[]).map((issue) => (
+								<option key={issue} value={issue}>
+									{historyIssues[issue].label} ({issueCounts.get(issue) ?? 0})
+								</option>
+							))}
+						</Select>
 					</Flex>
 				</Flex>
+				{issueFilter && (
+					<Text mt={2} fontSize="xs" color={mutedColor}>
+						{historyIssues[issueFilter].description}
+					</Text>
+				)}
 			</AdminPageHeader>
 			<Stack>
 				<Box

@@ -270,5 +270,7 @@ export interface SongHistory extends DefaultDateFields {
 	isActive: boolean;
 	is3dRendered: boolean;
 	hamkubby_id?: number;
+	/** 영상 길이(초). 관리자 목록에서만 오며, 모르면 null */
+	videoDuration?: number | null;
 	deletedAt?: string | null;
 }

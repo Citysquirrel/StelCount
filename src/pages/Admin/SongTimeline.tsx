@@ -10,9 +10,11 @@ import { TIMELINE_API, timelineStatuses, TimelineVideoListItem, TimelineVideoSta
 import {
 	Alert, AlertIcon, Badge, Box, Button, Checkbox, Flex, FormControl, FormLabel, Select, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr, useToast,
 } from "@chakra-ui/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { FiCheckSquare, FiDownload, FiRefreshCw } from "react-icons/fi";
+import { FiCheck, FiCheckSquare, FiDownload, FiRefreshCw } from "react-icons/fi";
 import { useSearchParams } from "react-router-dom";
+import BulkConfirmModal from "./SongTimeline/BulkConfirmModal";
 import JobPanel from "./SongTimeline/JobPanel";
 
 // 한 번에 다시 수집할 수 있는 최대 개수와 같다.
@@ -30,6 +32,8 @@ export function SongTimeline() {
 	const order = params.get("order") === "asc" ? "asc" : "desc";
 	const page = Math.max(1, Number(params.get("page")) || 1);
 	const [selected, setSelected] = useState<string[]>([]);
+	const [confirming, setConfirming] = useState<TimelineVideoListItem[] | null>(null);
+	const queryClient = useQueryClient();
 	const job = useTimelineJob();
 
 	const query = new URLSearchParams({ order, limit: String(PAGE_SIZE), offset: String((page - 1) * PAGE_SIZE) });
@@ -115,6 +119,10 @@ export function SongTimeline() {
 							isDisabled={!selected.length || isExcludedList || filter === "confirmed" || job.running || job.status?.job?.status === "paused"} isLoading={collect.isPending}>
 							선택 영상 수집{selected.length ? ` (${selected.length})` : ""}
 						</Button>
+						<Button size="sm" leftIcon={<FiCheck />} colorScheme="green" onClick={() => setConfirming(items.filter((item) => selected.includes(item.videoId)))}
+							isDisabled={!items.some((item) => item.status === "drafted" && selected.includes(item.videoId)) || job.running}>
+							선택 영상 확정{selected.length ? ` (${selected.length})` : ""}
+						</Button>
 						<Button size="sm" leftIcon={<FiRefreshCw />} isLoading={videos.isFetching} onClick={() => { void videos.refetch(); void job.refetch(); }}>
 							새로고침
 						</Button>
@@ -140,6 +148,18 @@ export function SongTimeline() {
 				</Flex>
 			</AdminPageHeader>
 			<JobPanel job={job} />
+			{confirming && (
+				<BulkConfirmModal videos={confirming} onClose={(changed) => {
+					setConfirming(null);
+					if (!changed) return;
+					setSelected([]);
+					void videos.refetch();
+					void job.refetch();
+					void queryClient.invalidateQueries({
+						predicate: ({ queryKey }) => queryKey[1] === "/histories" || (typeof queryKey[1] === "string" && queryKey[1].startsWith(`${TIMELINE_API}/videos/`)),
+					});
+				}} />
+			)}
 			{videos.isError && (
 				<Alert status="error" rounded="xl" mb={4}><AlertIcon />목록을 불러오지 못했습니다. {videos.error.message}</Alert>
 			)}

@@ -1,17 +1,18 @@
 import { ObservatoryButton } from "@/components/layout/Observatory";
 import useColor from "@/lib/hooks/useColor";
 import { normalizeKeyword } from "@/lib/functions/normalized";
-import { EditorRow, parseStart, PayloadRow, TimelineDetail, toEditorRow, toPayloadRow } from "@/lib/timeline";
+import { EditorRow, isEndInvalid, parseStart, PayloadRow, TimelineDetail, toEditorRow, toPayloadRow } from "@/lib/timeline";
 import { Box, Button, ButtonGroup, Flex, Text } from "@chakra-ui/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FiCheck, FiPlus, FiSave } from "react-icons/fi";
-import RowItem, { EditorSongMap, RowDialog } from "./RowItem";
+import RowItem, { EditorSongMap, PlayerControl, RowDialog } from "./RowItem";
 import { CreatedSong, SongRegister, SynonymDialog } from "./SongDialogs";
 import SongPicker, { PickerSong } from "./SongPicker";
 
 interface RowEditorProps {
 	detail: TimelineDetail;
 	songbook: PickerSong[];
+	player: PlayerControl;
 	showAll: boolean;
 	onShowAllChange: (showAll: boolean) => void;
 	onDirtyChange: (dirty: boolean) => void;
@@ -27,6 +28,7 @@ let newRowCount = 0;
 export default function RowEditor({
 	detail,
 	songbook,
+	player,
 	showAll,
 	onShowAllChange,
 	onDirtyChange,
@@ -62,7 +64,7 @@ export default function RowEditor({
 	const isDirty = useMemo(() => JSON.stringify(payload) !== baseline, [payload, baseline]);
 	useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange]);
 
-	const isInvalid = (row: EditorRow) => parseStart(row.startText) === null;
+	const isInvalid = (row: EditorRow) => parseStart(row.startText) === null || isEndInvalid(row);
 	const invalidCount = rows.filter(isInvalid).length;
 	const songCount = rows.filter((row) => row.songState === "song").length;
 	const unknownCount = rows.filter((row) => row.songState === "unknown").length;
@@ -85,6 +87,7 @@ export default function RowEditor({
 			key: `new-${++newRowCount}`,
 			id: null,
 			startText: "",
+			endText: "",
 			title: "",
 			artist: "",
 			songState: "song",
@@ -127,9 +130,10 @@ export default function RowEditor({
 			alignSelf="start"
 		>
 			<Flex
-				position="sticky"
+				// 좁은 화면에서는 영상이 위에 고정되므로 겹치지 않게 넓은 화면에서만 고정한다.
+				position={{ xl: "sticky" }}
 				// 관리자 본문의 안쪽 여백만큼 올려 스크롤 때 위쪽이 비지 않게 한다.
-				top={{ base: "-16px", md: "-28px", xl: "-32px" }}
+				top={{ xl: "-32px" }}
 				zIndex={2}
 				bg={headerBg}
 				roundedTop="xl"
@@ -166,7 +170,7 @@ export default function RowEditor({
 				<Flex ml="auto" gap={2} align="center" wrap="wrap">
 					{invalidCount > 0 && (
 						<Text role="alert" fontSize="sm" color="#f4accc">
-							시작 시간 확인 {invalidCount}행
+							시간 확인 {invalidCount}행
 						</Text>
 					)}
 					<Button size="sm" variant="outline" leftIcon={<FiPlus />} onClick={add}>
@@ -206,7 +210,7 @@ export default function RowEditor({
 				<RowItem
 					key={row.key}
 					row={row}
-					videoId={detail.video.videoId}
+					player={player}
 					videoIs3d={detail.video.is3dRendered}
 					songMap={songMap}
 					records={detail.records}

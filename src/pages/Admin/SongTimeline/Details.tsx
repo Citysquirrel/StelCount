@@ -25,7 +25,7 @@ import {
 	useToast,
 } from "@chakra-ui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FiArrowLeft, FiDownload, FiRefreshCw } from "react-icons/fi";
 import { MdOpenInNew } from "react-icons/md";
 import { useBlocker, useLocation, useParams } from "react-router-dom";
@@ -34,6 +34,8 @@ import ConfirmModal from "./ConfirmModal";
 import RowEditor from "./RowEditor";
 import { CreatedSong } from "./SongDialogs";
 import { PickerSong } from "./SongPicker";
+import { PlayerControl } from "./RowItem";
+import VideoPlayer, { VideoPlayerHandle } from "./VideoPlayer";
 
 interface MinifiedSong {
 	i: number;
@@ -64,6 +66,19 @@ function DetailsContent({ videoId }: { videoId: string }) {
 	const [isConfirming, setIsConfirming] = useState(false);
 	const { enableConfirmOnExit, disableConfirmOnExit } = useConfirmOnExit(true);
 	const job = useTimelineJob();
+	const playerRef = useRef<VideoPlayerHandle>(null);
+	// 행이 불필요하게 다시 그려지지 않도록 같은 객체를 넘긴다.
+	const player = useMemo<PlayerControl>(
+		() => ({
+			seek: (seconds) => playerRef.current?.seek(seconds),
+			getTime: () => {
+				const time = playerRef.current?.getTime() ?? null;
+				if (time === null) toast({ id: "player-idle", description: "영상을 먼저 재생해 주세요.", status: "info" });
+				return time;
+			},
+		}),
+		[toast],
+	);
 
 	// 편집 중에 저절로 다시 불러오지 않는다.
 	const detailQuery = useServerQuery<TimelineDetailResponse, "admin">({
@@ -373,66 +388,124 @@ function DetailsContent({ videoId }: { videoId: string }) {
 					</Flex>
 				</Flex>
 			</Box>
-			<Grid templateColumns={{ base: "minmax(0, 1fr)", xl: "minmax(280px, 340px) minmax(0, 1fr)" }} gap={5}>
-				<CommentPanel
-					key={`comments-${detail.revision}-${reloadCount}`}
-					videoId={videoId}
-					comments={detail.comments}
-					canRebuild={video.status === "drafted" && !isBusy}
-					isRebuilding={rebuild.isPending}
-					onRebuild={(commentIds) => {
-						const message = isEdited
-							? "편집한 내용이 모두 사라지고 초안을 처음부터 다시 만듭니다. 계속할까요?"
-							: "고른 댓글로 초안을 다시 만듭니다.";
-						if (confirm(message)) rebuild.mutate({ revision: detail.revision, commentIds });
-					}}
-				/>
-				{video.status === "pending" || video.status === "excluded" ? (
-					<Flex
-						bg={bgCard}
-						border="1px solid"
-						borderColor={borderColor}
-						rounded="xl"
-						minH="200px"
-						direction="column"
-						gap={4}
-						align="center"
-						justify="center"
-						p={4}
-					>
-						<Text color={mutedColor} textAlign="center">
-							{video.status === "excluded"
-								? "직접 처리함으로 분류한 영상입니다. 수집과 검수에서 빠집니다."
-								: "아직 수집하지 않은 영상입니다."}
-						</Text>
-						{video.status === "excluded" && (
-							<Button
-								size="sm"
-								variant="outline"
-								isLoading={classify.isPending}
-								onClick={() => classify.mutate({ videoIds: [videoId], excluded: false })}
-							>
-								분류 되돌리기
-							</Button>
-						)}
-					</Flex>
-				) : (
-					<RowEditor
-						key={`rows-${detail.revision}-${reloadCount}`}
-						detail={detail}
-						songbook={songs}
-						showAll={showAll}
-						onShowAllChange={setShowAll}
-						onDirtyChange={setIsDirty}
-						isSaving={saveRows.isPending}
-						onConfirm={() => {
-							if (video.broadcastDate) setIsConfirming(true);
-							else toast({ description: "방송 날짜를 먼저 입력해 주세요.", status: "warning" });
+			<Grid
+				display={{ base: "flex", xl: "grid" }}
+				flexDirection="column"
+				templateColumns="minmax(360px, 2fr) minmax(0, 3fr)"
+				gap={5}
+			>
+				{/* 좁은 화면에서는 감싼 상자를 없애 영상이 행 목록까지 따라 내려오게 한다. */}
+				<Flex
+					display={{ base: "contents", xl: "flex" }}
+					direction="column"
+					gap={4}
+					minW={0}
+					alignSelf="start"
+					position="sticky"
+					top="-8px"
+					maxH="calc(100dvh - 168px)"
+				>
+					<VideoPlayer ref={playerRef} videoId={videoId} />
+					<CommentPanel
+						key={`comments-${detail.revision}-${reloadCount}`}
+						onSeek={player.seek}
+						comments={detail.comments}
+						canRebuild={video.status === "drafted" && !isBusy}
+						isRebuilding={rebuild.isPending}
+						onRebuild={(commentIds) => {
+							const message = isEdited
+								? "편집한 내용이 모두 사라지고 초안을 처음부터 다시 만듭니다. 계속할까요?"
+								: "고른 댓글로 초안을 다시 만듭니다.";
+							if (confirm(message)) rebuild.mutate({ revision: detail.revision, commentIds });
 						}}
-						onSongCreated={addSong}
-						onSave={(rows) => saveRows.mutate({ revision: detail.revision, rows })}
 					/>
-				)}
+				</Flex>
+				<Flex direction="column" gap={5} minW={0}>
+					{video.status === "pending" || video.status === "excluded" ? (
+						<Flex
+							bg={bgCard}
+							border="1px solid"
+							borderColor={borderColor}
+							rounded="xl"
+							minH="200px"
+							direction="column"
+							gap={4}
+							align="center"
+							justify="center"
+							p={4}
+						>
+							<Text color={mutedColor} textAlign="center">
+								{video.status === "excluded"
+									? "직접 처리함으로 분류한 영상입니다. 수집과 검수에서 빠집니다."
+									: "아직 수집하지 않은 영상입니다."}
+							</Text>
+							{video.status === "excluded" && (
+								<Button
+									size="sm"
+									variant="outline"
+									isLoading={classify.isPending}
+									onClick={() => classify.mutate({ videoIds: [videoId], excluded: false })}
+								>
+									분류 되돌리기
+								</Button>
+							)}
+						</Flex>
+					) : (
+						<RowEditor
+							key={`rows-${detail.revision}-${reloadCount}`}
+							detail={detail}
+							songbook={songs}
+							player={player}
+							showAll={showAll}
+							onShowAllChange={setShowAll}
+							onDirtyChange={setIsDirty}
+							isSaving={saveRows.isPending}
+							onConfirm={() => {
+								if (video.broadcastDate) setIsConfirming(true);
+								else toast({ description: "방송 날짜를 먼저 입력해 주세요.", status: "warning" });
+							}}
+							onSongCreated={addSong}
+							onSave={(rows) => saveRows.mutate({ revision: detail.revision, rows })}
+						/>
+					)}
+					{unlinked.length > 0 && (
+						<Box
+							as="section"
+							aria-label="연결되지 않은 기존 기록"
+							bg={bgCard}
+							border="1px solid"
+							borderColor={borderColor}
+							rounded="xl"
+							p={{ base: 4, md: 5 }}
+						>
+							<Text fontWeight="semibold">초안과 연결되지 않은 기존 기록 {unlinked.length}개</Text>
+							<Text fontSize="sm" color={mutedColor} mb={3}>
+								이미 입력된 가창 기록입니다. 맞는 행에서 곡을 고르고 저장하면 자동으로 연결됩니다.
+							</Text>
+							{unlinked.map((record) => (
+								<Flex key={record.id} gap={3} py={2} borderTop="1px solid" borderColor={borderColor} fontSize="sm">
+									<Button
+										variant="link"
+										fontSize="inherit"
+										fontWeight="inherit"
+										lineHeight="inherit"
+										minW={0}
+										color="var(--obs-accent)"
+										aria-label={`${formatStart(record.start ?? 0)}부터 재생`}
+										onClick={() => player.seek(record.start ?? 0)}
+									>
+										{formatStart(record.start ?? 0)}
+									</Button>
+									<Text flex={1} minW={0}>
+										{songName(record.hamkubbyId)}
+									</Text>
+									<Text color={mutedColor}>{record.sungOn}</Text>
+									{!record.isActive && <Badge>비활성</Badge>}
+								</Flex>
+							))}
+						</Box>
+					)}
+				</Flex>
 			</Grid>
 			{isConfirming && (
 				<ConfirmModal
@@ -448,40 +521,6 @@ function DetailsContent({ videoId }: { videoId: string }) {
 						});
 					}}
 				/>
-			)}
-			{unlinked.length > 0 && (
-				<Box
-					as="section"
-					aria-label="연결되지 않은 기존 기록"
-					bg={bgCard}
-					border="1px solid"
-					borderColor={borderColor}
-					rounded="xl"
-					p={{ base: 4, md: 5 }}
-					mt={5}
-				>
-					<Text fontWeight="semibold">초안과 연결되지 않은 기존 기록 {unlinked.length}개</Text>
-					<Text fontSize="sm" color={mutedColor} mb={3}>
-						이미 입력된 가창 기록입니다. 맞는 행에서 곡을 고르고 저장하면 자동으로 연결됩니다.
-					</Text>
-					{unlinked.map((record) => (
-						<Flex key={record.id} gap={3} py={2} borderTop="1px solid" borderColor={borderColor} fontSize="sm">
-							<CustomLink
-								href={youtube.videoUrl(videoId, record.start ?? 0)!}
-								isExternal
-								rel="noopener noreferrer"
-								color="var(--obs-accent)"
-							>
-								{formatStart(record.start ?? 0)}
-							</CustomLink>
-							<Text flex={1} minW={0}>
-								{songName(record.hamkubbyId)}
-							</Text>
-							<Text color={mutedColor}>{record.sungOn}</Text>
-							{!record.isActive && <Badge>비활성</Badge>}
-						</Flex>
-					))}
-				</Box>
 			)}
 		</Box>
 	);

@@ -6,6 +6,8 @@ import {
 	formatStart,
 	SONGBOOK_REFRESH_NOTICE,
 	TIMELINE_API,
+	TimelineConfirmInput,
+	TimelineConfirmResult,
 	TimelineDetail,
 	TimelineDiff,
 	TimelineDiffField,
@@ -36,20 +38,11 @@ interface ConfirmModalProps {
 	onConfirmed: (detail: TimelineDetail) => void;
 }
 
-interface ConfirmInput {
-	revision: string;
-	complete: boolean;
-	selection: {
-		adds: number[];
-		updates: { recordId: number; fields: TimelineDiffField[] }[];
-		deletes: number[];
-	};
-}
-
 const fieldLabels: Record<TimelineDiffField, string> = {
 	hamkubbyId: "곡",
 	sungOn: "방송 날짜",
 	start: "시작",
+	end: "종료",
 	memo: "비고",
 	is3dRendered: "3D",
 };
@@ -73,8 +66,8 @@ export default function ConfirmModal({ videoId, onClose, onConfirmed }: ConfirmM
 		queryOptions: { retry: false, gcTime: 0, staleTime: Infinity, refetchOnReconnect: false },
 	});
 	const confirmVideo = useServerMutation<
-		DefaultResponseData<{ marked: boolean; detail: TimelineDetail | null }>,
-		ConfirmInput,
+		DefaultResponseData<TimelineConfirmResult>,
+		TimelineConfirmInput,
 		"admin"
 	>({
 		version: "admin",
@@ -100,7 +93,7 @@ export default function ConfirmModal({ videoId, onClose, onConfirmed }: ConfirmM
 	const formatValue = (field: TimelineDiffField, value: string | number | boolean | null) => {
 		if (value === null || value === "") return "없음";
 		if (field === "hamkubbyId") return songName(Number(value));
-		if (field === "start") return formatStart(Number(value));
+		if (field === "start" || field === "end") return formatStart(Number(value));
 		if (field === "is3dRendered") return value ? "켜짐" : "꺼짐";
 		return String(value);
 	};
@@ -113,7 +106,7 @@ export default function ConfirmModal({ videoId, onClose, onConfirmed }: ConfirmM
 		});
 
 	const complete = diff ? !diff.held.length || dropHeld : false;
-	const selection: ConfirmInput["selection"] = {
+	const selection: TimelineConfirmInput["selection"] = {
 		adds: diff?.adds.filter((item) => isChecked(`add-${item.rowId}`)).map((item) => item.rowId) ?? [],
 		updates:
 			diff?.updates.flatMap((item) => {
@@ -175,7 +168,8 @@ export default function ConfirmModal({ videoId, onClose, onConfirmed }: ConfirmM
 										onChange={() => toggle(`add-${item.rowId}`)}
 									>
 										<Text fontSize="sm">
-											{formatStart(item.start)} {songName(item.hamkubbyId)}
+											{formatStart(item.start)}
+											{item.end !== null && ` ~ ${formatStart(item.end)}`} {songName(item.hamkubbyId)}
 											{item.is3dRendered && <Badge ml={2}>3D</Badge>}
 											{item.memo && (
 												<Text as="span" color={mutedColor}>
@@ -192,7 +186,16 @@ export default function ConfirmModal({ videoId, onClose, onConfirmed }: ConfirmM
 								diff.updates.length,
 								"blue",
 								diff.updates.map((item) => {
-									const end = diff.records.find((record) => record.id === item.recordId)?.end ?? null;
+									// 고른 변경만 반영했을 때의 시작·종료 시간
+									const record = diff.records.find((entry) => entry.id === item.recordId);
+									const resultOf = (field: "start" | "end") => {
+										const change = item.changes.find((entry) => entry.field === field);
+										return change && isChecked(`update-${item.recordId}-${field}`)
+											? Number(change.after)
+											: (record?.[field] ?? null);
+									};
+									const start = resultOf("start");
+									const end = resultOf("end");
 									return (
 										<Box key={item.recordId} py={2} borderTop="1px solid" borderColor={borderColor}>
 											<Text fontSize="sm" fontWeight="semibold">
@@ -204,16 +207,15 @@ export default function ConfirmModal({ videoId, onClose, onConfirmed }: ConfirmM
 													<Checkbox key={field} display="flex" mt={1} isChecked={isChecked(key)} onChange={() => toggle(key)}>
 														<Text fontSize="sm">
 															{fieldLabels[field]}: <s>{formatValue(field, before)}</s> → {formatValue(field, after)}
-															{field === "start" && end !== null && Number(after) >= end && (
-																<Text as="span" color="#edbc83">
-																	{" "}
-																	· 기존 종료 시간({formatStart(end)})보다 늦습니다
-																</Text>
-															)}
 														</Text>
 													</Checkbox>
 												);
 											})}
+											{start !== null && end !== null && end <= start && (
+												<Text mt={1} fontSize="sm" color="#edbc83">
+													종료 시간({formatStart(end)})이 시작 시간({formatStart(start)})보다 늦지 않습니다.
+												</Text>
+											)}
 										</Box>
 									);
 								}),

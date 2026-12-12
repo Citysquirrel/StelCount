@@ -1,19 +1,23 @@
-import { CustomLink } from "@/components/Link";
 import { normalizeKeyword } from "@/lib/functions/normalized";
-import { youtube } from "@/lib/functions/platforms";
 import useColor from "@/lib/hooks/useColor";
-import { EditorRow, formatStart, parseStart, songStates, TimelineRecord, TimelineSongState } from "@/lib/timeline";
+import { EditorRow, formatStart, isEndInvalid, parseStart, songStates, TimelineRecord, TimelineSongState } from "@/lib/timeline";
 import { Badge, Box, Button, Flex, IconButton, Input, Select, Text } from "@chakra-ui/react";
 import { memo } from "react";
-import { MdDelete, MdOpenInNew } from "react-icons/md";
+import { MdDelete, MdPlayArrow } from "react-icons/md";
 import { PickerSong } from "./SongPicker";
 
 export type EditorSongMap = Map<number, PickerSong & { deleted?: boolean; synonyms?: string[] }>;
 export type RowDialog = "pick" | "register" | "synonym";
 
+export interface PlayerControl {
+	seek: (seconds: number) => void;
+	/** 재생한 적이 없으면 안내를 띄우고 null */
+	getTime: () => number | null;
+}
+
 interface RowItemProps {
 	row: EditorRow;
-	videoId: string;
+	player: PlayerControl;
 	videoIs3d: boolean;
 	songMap: EditorSongMap;
 	records: TimelineRecord[];
@@ -26,12 +30,19 @@ interface RowItemProps {
 
 const AUTO = "auto";
 const NONE = "none";
+// 종료 시간은 끝나는 순간을 들을 수 있게 조금 앞에서 재생한다.
+const END_PREVIEW_SECONDS = 5;
 
-function RowItem({ row, videoId, videoIs3d, songMap, records, takenRecordIds, onChange, onRemove, onOpen }: RowItemProps) {
+function RowItem({ row, player, videoIs3d, songMap, records, takenRecordIds, onChange, onRemove, onOpen }: RowItemProps) {
 	const { borderColor, greenColor, yellowColor, mutedColor } = useColor();
 	const { original } = row;
 	const start = parseStart(row.startText);
+	const end = row.endText.trim() ? parseStart(row.endText) : null;
 	const name = row.title || original?.rawLine || "새 행";
+	const setCurrentTime = (field: "startText" | "endText") => {
+		const time = player.getTime();
+		if (time !== null) onChange(row.key, { [field]: formatStart(Math.floor(time)) });
+	};
 
 	const startField = (
 		<Flex align="center" gap={1} flexShrink={0}>
@@ -47,19 +58,18 @@ function RowItem({ row, videoId, videoIs3d, songMap, records, takenRecordIds, on
 				onChange={(event) => onChange(row.key, { startText: event.target.value })}
 			/>
 			<IconButton
-				as={CustomLink}
-				href={youtube.videoUrl(videoId, start ?? 0)!}
-				isExternal
-				rel="noopener noreferrer"
 				size="sm"
 				variant="ghost"
-				aria-label={`${name} 영상에서 보기`}
-				icon={<MdOpenInNew />}
+				aria-label={`${name} 시작부터 재생`}
+				title="시작 시간부터 재생합니다."
+				icon={<MdPlayArrow size={18} />}
+				isDisabled={start === null}
+				onClick={() => start !== null && player.seek(start)}
 			/>
 		</Flex>
 	);
 	const controls = (
-		<Flex gap={1} flexShrink={0} ml="auto" order={{ base: 0, md: 2 }}>
+		<Flex gap={1} flexShrink={0} ml="auto">
 			<Select
 				size="sm"
 				w="112px"
@@ -126,6 +136,8 @@ function RowItem({ row, videoId, videoIs3d, songMap, records, takenRecordIds, on
 		row.historyLinkManual && row.songHistoryId !== null && !records.some((record) => record.id === row.songHistoryId);
 	const linkedRecord = row.historyLinkManual ? records.find((record) => record.id === row.songHistoryId) : autoRecord;
 	const recordStart = linkedRecord?.start ?? null;
+	const recordEnd = linkedRecord?.end ?? null;
+	const playableEnd = end ?? recordEnd;
 	const is3d = row.is3dRendered ?? videoIs3d;
 	// 직접 고른 곡인데 댓글에 쓰인 이름이 노래책과 다르면 별칭으로 넣을 수 있게 한다.
 	const isPicked = original !== null && (original.hamkubbyId !== row.hamkubbyId || original.matchCandidates.length > 0);
@@ -137,14 +149,63 @@ function RowItem({ row, videoId, videoIs3d, songMap, records, takenRecordIds, on
 
 	return (
 		<Box px={3} py={3} borderBottom="1px solid" borderColor={borderColor} bg={needsReview ? yellowColor : greenColor}>
-			<Flex gap={2} wrap={{ base: "wrap", md: "nowrap" }}>
-				{startField}
+			<Flex gap={2} wrap="wrap" align="center">
+				{/* 줄이 바뀌어도 시간과 "현재" 버튼이 떨어지지 않게 묶는다. */}
+				<Flex gap={2} align="center">
+					{startField}
+					<Button
+						size="xs"
+						variant="outline"
+						aria-label={`${name} 시작을 현재 재생 시간으로`}
+						title="영상의 현재 시간을 시작 시간으로 넣습니다."
+						onClick={() => setCurrentTime("startText")}
+					>
+						현재
+					</Button>
+				</Flex>
+				<Flex gap={2} align="center">
+					<Text color={mutedColor}>~</Text>
+					<Flex align="center" gap={1} flexShrink={0}>
+						<Input
+							size="sm"
+							w="86px"
+							px={2}
+							textAlign="center"
+							aria-label={`${name} 종료 시간`}
+							placeholder={recordEnd ? formatStart(recordEnd) : "종료"}
+							title={recordEnd ? "비워 두면 기존 종료 시간을 그대로 둡니다." : undefined}
+							value={row.endText}
+							isInvalid={isEndInvalid(row)}
+							onChange={(event) => onChange(row.key, { endText: event.target.value })}
+						/>
+						<IconButton
+							size="sm"
+							variant="ghost"
+							aria-label={`${name} 종료 직전부터 재생`}
+							title={`종료 ${END_PREVIEW_SECONDS}초 전부터 재생합니다.`}
+							icon={<MdPlayArrow size={18} />}
+							isDisabled={!playableEnd}
+							onClick={() => playableEnd && player.seek(playableEnd - END_PREVIEW_SECONDS)}
+						/>
+					</Flex>
+					<Button
+						size="xs"
+						variant="outline"
+						aria-label={`${name} 종료를 현재 재생 시간으로`}
+						title="영상의 현재 시간을 종료 시간으로 넣습니다."
+						onClick={() => setCurrentTime("endText")}
+					>
+						현재
+					</Button>
+				</Flex>
+				{controls}
+			</Flex>
+			<Flex gap={2} mt={2} wrap={{ base: "wrap", md: "nowrap" }}>
 				{row.hamkubbyId === null ? (
 					<>
 						<Input
 							size="sm"
 							flex="1 1 140px"
-							order={1}
 							minW={0}
 							aria-label={`${name} 곡명`}
 							placeholder="곡명"
@@ -155,7 +216,6 @@ function RowItem({ row, videoId, videoIs3d, songMap, records, takenRecordIds, on
 						<Input
 							size="sm"
 							flex="1 1 110px"
-							order={1}
 							minW={0}
 							aria-label={`${name} 가수`}
 							placeholder="가수"
@@ -169,7 +229,6 @@ function RowItem({ row, videoId, videoIs3d, songMap, records, takenRecordIds, on
 						size="sm"
 						variant="ghost"
 						flex={{ base: "1 1 100%", md: "1 1 200px" }}
-						order={1}
 						minW={0}
 						px={2}
 						justifyContent="flex-start"
@@ -186,7 +245,6 @@ function RowItem({ row, videoId, videoIs3d, songMap, records, takenRecordIds, on
 						)}
 					</Button>
 				)}
-				{controls}
 			</Flex>
 			<Flex gap={2} mt={2} wrap="wrap" align="center">
 				{candidates.slice(0, 2).map((candidate) => (

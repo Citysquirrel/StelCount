@@ -1,28 +1,26 @@
-import { CustomLink } from "@/components/Link";
 import { formatUtcToKst } from "@/lib/functions/date";
-import { youtube } from "@/lib/functions/platforms";
 import useColor from "@/lib/hooks/useColor";
 import { parseStart, TimelineComment } from "@/lib/timeline";
 import { Box, Button, Checkbox, Flex, Text } from "@chakra-ui/react";
 import { useMemo, useState } from "react";
 
 interface CommentPanelProps {
-	videoId: string;
 	comments: TimelineComment[];
 	canRebuild: boolean;
 	isRebuilding: boolean;
 	onRebuild: (commentIds: string[]) => void;
+	onSeek: (seconds: number) => void;
 }
 
 const TIMESTAMP = /((?:\d{1,2}:)?\d{1,3}:[0-5]\d)/;
 
 /** 후보 댓글 원문. 작성자 정보는 표시하지 않는다. */
 export default function CommentPanel({
-	videoId,
 	comments,
 	canRebuild,
 	isRebuilding,
 	onRebuild,
+	onSeek,
 }: CommentPanelProps) {
 	const { bgCard, borderColor, headerBg, mutedColor } = useColor();
 	const [index, setIndex] = useState(0);
@@ -30,25 +28,30 @@ export default function CommentPanel({
 		comments.filter((comment) => comment.isSelected).map((comment) => comment.commentId),
 	);
 	const comment = comments[index];
-	// 원문의 시간을 누르면 영상의 그 시점이 열린다.
+	// 원문의 시간을 누르면 위 영상이 그 시점부터 재생된다.
 	const content = useMemo(
 		() =>
 			comment?.text.split(TIMESTAMP).map((part, position) => {
 				const start = position % 2 ? parseStart(part) : null;
 				if (start === null) return part;
 				return (
-					<CustomLink
+					<Button
 						key={position}
-						href={youtube.videoUrl(videoId, start)!}
-						isExternal
-						rel="noopener noreferrer"
+						variant="link"
+						fontSize="inherit"
+						fontWeight="inherit"
+						lineHeight="inherit"
+						minW={0}
+						verticalAlign="baseline"
 						color="var(--obs-accent)"
+						aria-label={`${part}부터 재생`}
+						onClick={() => onSeek(start)}
 					>
 						{part}
-					</CustomLink>
+					</Button>
 				);
 			}),
-		[comment, videoId],
+		[comment, onSeek],
 	);
 
 	return (
@@ -60,9 +63,9 @@ export default function CommentPanel({
 			borderColor={borderColor}
 			rounded="xl"
 			minW={0}
-			alignSelf="start"
-			position={{ xl: "sticky" }}
-			top={{ xl: "-8px" }}
+			minH={{ xl: 0 }}
+			display="flex"
+			flexDirection="column"
 		>
 			<Box bg={headerBg} roundedTop="xl" p={3} borderBottom="1px solid" borderColor={borderColor}>
 				<Text fontWeight="semibold" fontSize="sm">
@@ -95,8 +98,9 @@ export default function CommentPanel({
 					<Box
 						key={comment.commentId}
 						p={3}
-						minH="160px"
-						maxH={{ base: "320px", xl: "calc(100dvh - 340px)" }}
+						minH="120px"
+						flex={{ xl: "1 1 auto" }}
+						maxH={{ base: "320px", xl: "none" }}
 						overflowY="auto"
 						whiteSpace="pre-wrap"
 						fontSize="sm"

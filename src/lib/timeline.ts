@@ -48,6 +48,8 @@ export interface TimelineRow {
 	id: number;
 	commentId: string | null;
 	startSec: number;
+	/** 검수에서 정한 종료 시간. null이면 정하지 않음 */
+	endSec: number | null;
 	rawLine: string | null;
 	section: string | null;
 	parsedTitle: string | null;
@@ -114,13 +116,13 @@ export interface TimelineDetail {
 export const SONGBOOK_REFRESH_NOTICE =
 	"노래책 관리 화면을 열어 두었다면 새로고침한 뒤에 저장해 주세요. 그대로 저장하면 여기서 바꾼 내용이 되돌아갑니다.";
 
-export type TimelineDiffField = "hamkubbyId" | "sungOn" | "start" | "memo" | "is3dRendered";
+export type TimelineDiffField = "hamkubbyId" | "sungOn" | "start" | "end" | "memo" | "is3dRendered";
 
 /** 확정하면 가창 기록에 생길 변화 */
 export interface TimelineDiff {
 	revision: string;
 	broadcastDate: string;
-	adds: { rowId: number; hamkubbyId: number; start: number; memo: string | null; is3dRendered: boolean }[];
+	adds: { rowId: number; hamkubbyId: number; start: number; end: number | null; memo: string | null; is3dRendered: boolean }[];
 	updates: {
 		rowId: number;
 		recordId: number;
@@ -139,6 +141,25 @@ export interface TimelineDiff {
 	records: TimelineRecord[];
 }
 
+export interface TimelineConfirmInput {
+	revision: string;
+	complete: boolean;
+	selection: {
+		adds: number[];
+		updates: { recordId: number; fields: TimelineDiffField[] }[];
+		deletes: number[];
+	};
+}
+
+/** marked가 false면 가창 기록에는 반영됐지만 영상 상태를 저장하지 못한 것이다. */
+export interface TimelineConfirmResult {
+	added: number;
+	updated: number;
+	deleted: number;
+	marked: boolean;
+	detail: TimelineDetail | null;
+}
+
 export type TimelineDetailResponse = DefaultResponseData<TimelineDetail>;
 
 export const timelineStatuses: Record<TimelineVideoStatus, { label: string; color: string }> = {
@@ -153,11 +174,13 @@ export const timelineStatuses: Record<TimelineVideoStatus, { label: string; colo
 
 export const songStates: Record<TimelineSongState, string> = { song: "노래", unknown: "미확인", not_song: "노래 아님" };
 
-/** 검수 화면의 행. 시작 시간은 입력 중인 글자를 그대로 들고 있다가 저장할 때 초로 바꾼다. */
+/** 검수 화면의 행. 시간은 입력 중인 글자를 그대로 들고 있다가 저장할 때 초로 바꾼다. */
 export interface EditorRow {
 	key: string;
 	id: number | null;
 	startText: string;
+	/** 비워 두면 정하지 않은 것이라 기존 기록의 종료 시간을 그대로 둔다. */
+	endText: string;
 	title: string;
 	artist: string;
 	songState: TimelineSongState;
@@ -188,6 +211,7 @@ export const toEditorRow = (row: TimelineRow): EditorRow => ({
 	key: String(row.id),
 	id: row.id,
 	startText: formatStart(row.startSec),
+	endText: row.endSec === null ? "" : formatStart(row.endSec),
 	title: row.parsedTitle ?? "",
 	artist: row.parsedArtist ?? "",
 	songState: row.songState,
@@ -199,10 +223,18 @@ export const toEditorRow = (row: TimelineRow): EditorRow => ({
 	original: row,
 });
 
+/** 종료 시간은 비워 둘 수 있고, 넣었으면 시작보다 늦어야 한다. */
+export const isEndInvalid = (row: EditorRow) => {
+	if (!row.endText.trim()) return false;
+	const end = parseStart(row.endText);
+	return end === null || end <= (parseStart(row.startText) ?? -1);
+};
+
 /** 저장 본문의 행. 변경 여부도 이 값으로 비교한다. */
 export const toPayloadRow = (row: EditorRow) => ({
 	id: row.id,
 	startSec: parseStart(row.startText) ?? -1,
+	endSec: row.endText.trim() ? (parseStart(row.endText) ?? -1) : null,
 	title: row.title.trim() || null,
 	artist: row.artist.trim() || null,
 	songState: row.songState,

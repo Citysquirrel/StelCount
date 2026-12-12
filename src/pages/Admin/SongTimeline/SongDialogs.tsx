@@ -21,7 +21,7 @@ import {
 	useToast,
 } from "@chakra-ui/react";
 import { FormEvent, useState } from "react";
-import { MdSwapVert } from "react-icons/md";
+import { MdSearch, MdSwapVert } from "react-icons/md";
 import { PickerSong } from "./SongPicker";
 
 export interface CreatedSong {
@@ -58,6 +58,14 @@ export function SongRegister({ title, artist, context, onClose, onCreated }: Son
 			onError: (error) => toast({ description: error.message, status: "error", duration: 6000 }),
 		},
 	});
+	const openLyricSearch = () => {
+		const query = [song.artist, song.title, "가사"].map((value) => value.trim()).filter(Boolean).join(" ");
+		window.open(
+			`https://www.google.com/search?q=${encodeURIComponent(query)}&udm=14`,
+			"lyrics",
+			"noopener,width=540,height=600",
+		);
+	};
 	const canSubmit = Boolean(song.title.trim() && song.artist.trim() && song.genre);
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
@@ -85,15 +93,26 @@ export function SongRegister({ title, artist, context, onClose, onCreated }: Son
 								onChange={(event) => setSong({ ...song, title: event.target.value })}
 							/>
 						</FormControl>
-						<Button
-							size="xs"
-							variant="outline"
-							justifySelf="center"
-							leftIcon={<MdSwapVert />}
-							onClick={() => setSong({ ...song, title: song.artist, artist: song.title })}
-						>
-							곡명과 가수 바꾸기
-						</Button>
+						<Flex justify="center" gap={2}>
+							<Button
+								size="xs"
+								variant="outline"
+								leftIcon={<MdSwapVert />}
+								onClick={() => setSong({ ...song, title: song.artist, artist: song.title })}
+							>
+								곡명과 가수 바꾸기
+							</Button>
+							<Button
+								size="xs"
+								variant="outline"
+								leftIcon={<MdSearch />}
+								isDisabled={!song.title.trim()}
+								title="입력한 가수와 곡명으로 가사를 검색해 새 창에 엽니다."
+								onClick={openLyricSearch}
+							>
+								가사 검색
+							</Button>
+						</Flex>
 						<FormControl isRequired>
 							<FormLabel fontSize="sm">가수</FormLabel>
 							<Input
