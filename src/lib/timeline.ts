@@ -3,7 +3,7 @@ import { DefaultResponseData } from "./functions/fetch";
 // hamkubby-server 타임라인 관리자 API(squirrel-server 중계)의 응답 타입과 편집 도우미
 export const TIMELINE_API = "/hamkubby/timeline";
 
-export type TimelineVideoStatus = "pending" | "no_timeline" | "comments_disabled" | "unavailable" | "drafted" | "confirmed";
+export type TimelineVideoStatus = "pending" | "no_timeline" | "comments_disabled" | "unavailable" | "drafted" | "confirmed" | "excluded";
 export type TimelineSongState = "song" | "not_song" | "unknown";
 
 export interface TimelineJobStatus {
@@ -58,6 +58,8 @@ export interface TimelineRow {
 	memo: string | null;
 	songHistoryId: number | null;
 	historyLinkManual: boolean;
+	/** null이면 영상의 3D 여부를 따른다. */
+	is3dRendered: boolean | null;
 	brokenLink: boolean;
 }
 
@@ -67,6 +69,7 @@ export interface TimelineRecord {
 	start: number | null;
 	end: number | null;
 	sungOn: string;
+	memo: string | null;
 	isActive: boolean;
 }
 
@@ -74,6 +77,7 @@ export interface TimelineSong {
 	id: number;
 	title: string;
 	artist: string;
+	synonyms: string[];
 	isActive: boolean;
 	deleted: boolean;
 }
@@ -97,12 +101,42 @@ export interface TimelineDetail {
 		status: TimelineVideoStatus;
 		is3dRendered: boolean;
 		draftEditedAt: string | null;
+		confirmedAt: string | null;
 	};
 	comments: TimelineComment[];
 	rows: TimelineRow[];
 	records: TimelineRecord[];
 	unlinkedRecordIds: number[];
 	songs: TimelineSong[];
+}
+
+// 노래책 관리의 저장은 화면에 불러온 곡과 가창 기록을 통째로 다시 쓴다.
+export const SONGBOOK_REFRESH_NOTICE =
+	"노래책 관리 화면을 열어 두었다면 새로고침한 뒤에 저장해 주세요. 그대로 저장하면 여기서 바꾼 내용이 되돌아갑니다.";
+
+export type TimelineDiffField = "hamkubbyId" | "sungOn" | "start" | "memo" | "is3dRendered";
+
+/** 확정하면 가창 기록에 생길 변화 */
+export interface TimelineDiff {
+	revision: string;
+	broadcastDate: string;
+	adds: { rowId: number; hamkubbyId: number; start: number; memo: string | null; is3dRendered: boolean }[];
+	updates: {
+		rowId: number;
+		recordId: number;
+		hamkubbyId: number;
+		start: number;
+		changes: {
+			field: TimelineDiffField;
+			before: string | number | boolean | null;
+			after: string | number | boolean;
+		}[];
+	}[];
+	deletes: { recordId: number; hamkubbyId: number; start: number | null }[];
+	held: { rowId: number; start: number; reason: "unknown" | "no_song" | "song_deleted" | "broken_link" }[];
+	unchangedCount: number;
+	songs: TimelineSong[];
+	records: TimelineRecord[];
 }
 
 export type TimelineDetailResponse = DefaultResponseData<TimelineDetail>;
@@ -114,6 +148,7 @@ export const timelineStatuses: Record<TimelineVideoStatus, { label: string; colo
 	comments_disabled: { label: "댓글 꺼짐", color: "orange" },
 	unavailable: { label: "영상 없음·비공개", color: "red" },
 	confirmed: { label: "확정됨", color: "green" },
+	excluded: { label: "직접 처리함", color: "teal" },
 };
 
 export const songStates: Record<TimelineSongState, string> = { song: "노래", unknown: "미확인", not_song: "노래 아님" };
@@ -130,6 +165,7 @@ export interface EditorRow {
 	memo: string;
 	songHistoryId: number | null;
 	historyLinkManual: boolean;
+	is3dRendered: boolean | null;
 	/** 불러온 행. 새로 추가한 행은 null */
 	original: TimelineRow | null;
 }
@@ -159,6 +195,7 @@ export const toEditorRow = (row: TimelineRow): EditorRow => ({
 	memo: row.memo ?? "",
 	songHistoryId: row.songHistoryId,
 	historyLinkManual: row.historyLinkManual,
+	is3dRendered: row.is3dRendered,
 	original: row,
 });
 
@@ -174,5 +211,6 @@ export const toPayloadRow = (row: EditorRow) => ({
 	// 자동 연결은 저장할 때 서버가 다시 정한다.
 	songHistoryId: row.historyLinkManual ? row.songHistoryId : null,
 	historyLinkManual: row.historyLinkManual,
+	is3dRendered: row.is3dRendered,
 });
 export type PayloadRow = ReturnType<typeof toPayloadRow>;

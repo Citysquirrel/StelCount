@@ -11,7 +11,7 @@ import {
 	Alert, AlertIcon, Badge, Box, Button, Checkbox, Flex, FormControl, FormLabel, Select, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr, useToast,
 } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
-import { FiDownload, FiRefreshCw } from "react-icons/fi";
+import { FiCheckSquare, FiDownload, FiRefreshCw } from "react-icons/fi";
 import { useSearchParams } from "react-router-dom";
 import JobPanel from "./SongTimeline/JobPanel";
 
@@ -45,6 +45,11 @@ export function SongTimeline() {
 		version: "admin",
 		api: `${TIMELINE_API}/jobs`,
 	});
+	const isExcludedList = filter === "excluded";
+	const classify = useServerMutation<DefaultResponseData<{ changed: number }>, { videoIds: string[]; excluded: boolean }, "admin">({
+		version: "admin",
+		api: `${TIMELINE_API}/videos/classify`,
+	});
 	const items = videos.data?.data.items ?? [];
 	const total = videos.data?.data.total;
 	const pageCount = Math.max(1, Math.ceil((total ?? 0) / PAGE_SIZE));
@@ -76,6 +81,22 @@ export function SongTimeline() {
 		});
 	};
 
+	const handleClassify = () => {
+		const message = isExcludedList
+			? `선택한 ${selected.length}개 영상을 다시 수집·검수 대상으로 되돌립니다.`
+			: `선택한 ${selected.length}개 영상을 ‘직접 처리함’으로 분류합니다.\n수집과 검수에서 빠지며, 언제든 되돌릴 수 있습니다. 확정한 영상은 바뀌지 않습니다.`;
+		if (!confirm(message)) return;
+		classify.mutate({ videoIds: selected, excluded: !isExcludedList }, {
+			onSuccess: ({ data }) => {
+				toast({ description: `${data.changed}개 영상을 옮겼습니다.`, status: "success" });
+				setSelected([]);
+				void videos.refetch();
+				void job.refetch();
+			},
+			onError: (error) => toast({ description: error.message, status: "error" }),
+		});
+	};
+
 	const countLabel = (status: TimelineVideoStatus) => {
 		const count = job.status?.videoCounts[status];
 		return `${timelineStatuses[status].label}${job.status ? ` (${count ?? 0})` : ""}`;
@@ -86,8 +107,12 @@ export function SongTimeline() {
 			<AdminPageHeader title="타임라인 검수" description="다시보기 댓글의 타임라인을 모아 가창 기록 초안을 만들고 고칩니다."
 				actions={
 					<>
+						<Button size="sm" variant="outline" leftIcon={<FiCheckSquare />} onClick={handleClassify}
+							isDisabled={!selected.length || filter === "confirmed"} isLoading={classify.isPending}>
+							{isExcludedList ? "분류 되돌리기" : "직접 처리함으로 분류"}{selected.length ? ` (${selected.length})` : ""}
+						</Button>
 						<Button size="sm" leftIcon={<FiDownload />} colorScheme="purple" onClick={handleCollect}
-							isDisabled={!selected.length || job.running || job.status?.job?.status === "paused"} isLoading={collect.isPending}>
+							isDisabled={!selected.length || isExcludedList || filter === "confirmed" || job.running || job.status?.job?.status === "paused"} isLoading={collect.isPending}>
 							선택 영상 수집{selected.length ? ` (${selected.length})` : ""}
 						</Button>
 						<Button size="sm" leftIcon={<FiRefreshCw />} isLoading={videos.isFetching} onClick={() => { void videos.refetch(); void job.refetch(); }}>
@@ -156,7 +181,7 @@ export function SongTimeline() {
 									<Td>
 										<Flex gap={1} wrap="wrap">
 											<Badge colorScheme={status.color}>{status.label}</Badge>
-											{item.draftEditedAt && <Badge colorScheme="blue">편집함</Badge>}
+											{item.draftEditedAt && (item.status === "confirmed" ? <Badge colorScheme="orange">확정 후 수정</Badge> : <Badge colorScheme="blue">편집함</Badge>)}
 											{item.commentChanged && <Badge colorScheme="yellow">댓글 변경됨</Badge>}
 										</Flex>
 									</Td>

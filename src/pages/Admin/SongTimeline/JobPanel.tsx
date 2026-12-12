@@ -110,9 +110,10 @@ export default function JobPanel({ job: query }: { job: ReturnType<typeof useTim
 				</Box>
 				<Flex gap={2} align="flex-end">
 					{!query.running && (
-						<FormControl w="130px" isInvalid={isLimitInvalid}>
-							<FormLabel htmlFor="timeline-limit" fontSize="xs" mb={1}>처리할 영상 수</FormLabel>
-							<Input id="timeline-limit" size="sm" inputMode="numeric" placeholder="비우면 전체" value={limit}
+						<FormControl w="150px" isInvalid={isLimitInvalid}>
+							<FormLabel htmlFor="timeline-limit" fontSize="xs" mb={1}>이번에 수집할 영상 수</FormLabel>
+							<Input id="timeline-limit" size="sm" inputMode="numeric" placeholder="비우면 전체"
+								title="수집 대기 영상 중 최신 방송부터 이 개수만 수집하고 멈춥니다." value={limit}
 								onChange={(event) => setLimit(event.target.value.replace(/\D/g, ""))} />
 						</FormControl>
 					)}

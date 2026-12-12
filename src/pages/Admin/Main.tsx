@@ -11,16 +11,32 @@ import { IconType } from "react-icons";
 import { usePlaylistRenewal } from "../../lib/hooks/usePlaylistRenewal";
 import { DefaultResponseData, fetchServer } from "../../lib/functions/fetch";
 
-const navigation = [
-	{ path: "dashboard", label: "대시보드", icon: FiHome },
-	{ path: "stellar", label: "스텔라 관리", icon: FiUsers },
-	{ path: "video", label: "영상 관리", icon: FiYoutube },
-	{ path: "songbook", label: "노래책 관리", icon: FiBook },
-	{ path: "song-history", label: "가창 기록", icon: FiMusic },
-	{ path: "song-timeline", label: "타임라인 검수", icon: FiList },
-	{ path: "feedback", label: "피드백 관리", icon: FiMessageSquare },
-	{ path: "setting", label: "시스템 설정", icon: FiSettings },
+const navigationGroups = [
+	{ items: [{ path: "dashboard", label: "대시보드", icon: FiHome }] },
+	{
+		title: "StelCount",
+		items: [
+			{ path: "stellar", label: "스텔라 관리", icon: FiUsers },
+			{ path: "video", label: "영상 관리", icon: FiYoutube },
+		],
+	},
+	{
+		title: "햄쿠비 노래책",
+		items: [
+			{ path: "songbook", label: "노래책 관리", icon: FiBook },
+			{ path: "song-history", label: "가창 기록", icon: FiMusic },
+			{ path: "song-timeline", label: "타임라인 검수", icon: FiList },
+		],
+	},
+	{
+		title: "운영",
+		items: [
+			{ path: "feedback", label: "피드백 관리", icon: FiMessageSquare },
+			{ path: "setting", label: "시스템 설정", icon: FiSettings },
+		],
+	},
 ];
+const navigation = navigationGroups.flatMap(({ items }) => items);
 
 export function NewAdmin() {
 	return <AdminLoadingProvider><AdminWorkspace /></AdminLoadingProvider>;
@@ -83,7 +99,14 @@ function AdminWorkspace() {
 				</Flex>
 				<Flex id="admin-sidebar-content" flex={1} direction="column" px={sidebarExpanded ? 3 : 2} pb={4} gap={6}>
 					<VStack as="nav" aria-label="관리자 메뉴" spacing={1} align="stretch">
-						{navigation.map(({ path, label, icon }) => <NavItem key={path} icon={icon} label={label} to={`/admin/${path}`} isExpanded={sidebarExpanded} onClick={() => { setIsDrawerOpen(false); if (isCompact) setIsExpanded(false); }} />)}
+						{navigationGroups.map(({ title, items }) => (
+							<VStack key={title ?? "home"} role={title ? "group" : undefined} aria-label={title} spacing={1} align="stretch">
+								{title && (sidebarExpanded
+									? <Text aria-hidden px={3} pt={4} pb={1} fontSize="11px" letterSpacing=".06em" color="var(--obs-muted)">{title}</Text>
+									: <Box my={2} borderTop="1px solid var(--obs-line)" />)}
+								{items.map(({ path, label, icon }) => <NavItem key={path} icon={icon} label={label} to={`/admin/${path}`} isExpanded={sidebarExpanded} onClick={() => { setIsDrawerOpen(false); if (isCompact) setIsExpanded(false); }} />)}
+							</VStack>
+						))}
 					</VStack>
 					<Box mt="auto" pt={5} borderTop="1px solid var(--obs-line)">
 						{sidebarExpanded && <Text px={3} mb={3} fontSize="10px" letterSpacing=".12em" color="var(--obs-muted)">데이터 갱신</Text>}

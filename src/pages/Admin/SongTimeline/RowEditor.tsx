@@ -1,10 +1,12 @@
 import { ObservatoryButton } from "@/components/layout/Observatory";
 import useColor from "@/lib/hooks/useColor";
+import { normalizeKeyword } from "@/lib/functions/normalized";
 import { EditorRow, parseStart, PayloadRow, TimelineDetail, toEditorRow, toPayloadRow } from "@/lib/timeline";
 import { Box, Button, ButtonGroup, Flex, Text } from "@chakra-ui/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FiPlus, FiSave } from "react-icons/fi";
-import RowItem from "./RowItem";
+import { FiCheck, FiPlus, FiSave } from "react-icons/fi";
+import RowItem, { EditorSongMap, RowDialog } from "./RowItem";
+import { CreatedSong, SongRegister, SynonymDialog } from "./SongDialogs";
 import SongPicker, { PickerSong } from "./SongPicker";
 
 interface RowEditorProps {
@@ -15,6 +17,8 @@ interface RowEditorProps {
 	onDirtyChange: (dirty: boolean) => void;
 	onSave: (rows: PayloadRow[]) => void;
 	isSaving: boolean;
+	onConfirm: () => void;
+	onSongCreated: (song: CreatedSong) => void;
 }
 
 let newRowCount = 0;
@@ -28,19 +32,27 @@ export default function RowEditor({
 	onDirtyChange,
 	onSave,
 	isSaving,
+	onConfirm,
+	onSongCreated,
 }: RowEditorProps) {
 	const { bgCard, borderColor, headerBg, mutedColor } = useColor();
 	const [rows, setRows] = useState<EditorRow[]>(() => detail.rows.map(toEditorRow));
-	const [pickingKey, setPickingKey] = useState<string | null>(null);
+	const [dialog, setDialog] = useState<{ key: string; kind: RowDialog } | null>(null);
+	const [addedSynonyms, setAddedSynonyms] = useState<ReadonlyMap<number, string[]>>(new Map());
 
 	// 노래책 목록에 없는 곡(삭제된 곡 등)은 상세 응답의 정보로 채운다.
 	const songMap = useMemo(() => {
-		const map = new Map<number, PickerSong & { deleted?: boolean }>(songbook.map((song) => [song.id, song]));
+		const map: EditorSongMap = new Map(songbook.map((song) => [song.id, song]));
 		detail.songs.forEach((song) => {
-			if (song.deleted || !map.has(song.id)) map.set(song.id, song);
+			const listed = map.get(song.id);
+			map.set(song.id, song.deleted || !listed ? song : { ...listed, synonyms: song.synonyms });
+		});
+		addedSynonyms.forEach((synonyms, id) => {
+			const song = map.get(id);
+			if (song) map.set(id, { ...song, synonyms });
 		});
 		return map;
-	}, [songbook, detail.songs]);
+	}, [songbook, detail.songs, addedSynonyms]);
 
 	const baseline = useMemo(
 		() => JSON.stringify(detail.rows.map((row) => toPayloadRow(toEditorRow(row)))),
@@ -80,12 +92,28 @@ export default function RowEditor({
 			memo: "",
 			songHistoryId: null,
 			historyLinkManual: false,
+			is3dRendered: null,
 			original: null,
 		};
 		// 저장하면 시작 시간 순으로 정렬된다. 추가한 행은 바로 보이도록 맨 위에 둔다.
 		setRows((previous) => [row, ...previous]);
 	};
-	const picking = rows.find((row) => row.key === pickingKey);
+	const openDialog = useCallback((key: string, kind: RowDialog) => setDialog({ key, kind }), []);
+	const closeDialog = () => setDialog(null);
+	const target = rows.find((row) => row.key === dialog?.key);
+	const targetSong = target?.hamkubbyId == null ? undefined : songMap.get(target.hamkubbyId);
+	const selectSong = (songId: number | null) => {
+		if (!target) return;
+		change(
+			target.key,
+			songId === null ? { hamkubbyId: null, songState: "unknown" } : { hamkubbyId: songId, songState: "song" },
+		);
+	};
+	// 댓글이 "가수 - 곡명" 순서일 수 있어, 고른 곡의 가수와 같은 이름은 별칭 후보에서 뺀다.
+	const synonymCandidates = (row: EditorRow, artist: string) =>
+		[row.title, row.artist].filter(
+			(value) => value.trim() !== "" && !normalizeKeyword(artist).includes(normalizeKeyword(value)),
+		);
 
 	return (
 		<Box
@@ -155,13 +183,22 @@ export default function RowEditor({
 						되돌리기
 					</Button>
 					<ObservatoryButton
-						primary
+						primary={isDirty}
 						leftIcon={<FiSave />}
 						isDisabled={!isDirty || invalidCount > 0}
 						isLoading={isSaving}
 						onClick={() => onSave(payload)}
 					>
 						저장
+					</ObservatoryButton>
+					<ObservatoryButton
+						primary={!isDirty}
+						leftIcon={<FiCheck />}
+						isDisabled={isDirty || isSaving}
+						title={isDirty ? "먼저 저장해 주세요." : undefined}
+						onClick={onConfirm}
+					>
+						확정
 					</ObservatoryButton>
 				</Flex>
 			</Flex>
@@ -170,12 +207,13 @@ export default function RowEditor({
 					key={row.key}
 					row={row}
 					videoId={detail.video.videoId}
+					videoIs3d={detail.video.is3dRendered}
 					songMap={songMap}
 					records={detail.records}
 					takenRecordIds={takenRecordIds}
 					onChange={change}
 					onRemove={remove}
-					onPick={setPickingKey}
+					onOpen={openDialog}
 				/>
 			))}
 			{!visible.length && (
@@ -187,22 +225,35 @@ export default function RowEditor({
 					</Text>
 				</Flex>
 			)}
-			{picking && (
+			{target && dialog?.kind === "pick" && (
 				<SongPicker
-					onClose={() => setPickingKey(null)}
+					onClose={closeDialog}
 					songs={songbook}
-					candidateIds={picking.original?.matchCandidates ?? []}
-					initialQuery={picking.title}
-					context={picking.original?.rawLine ?? picking.title}
-					hasSong={picking.hamkubbyId !== null}
-					onSelect={(songId) =>
-						change(
-							picking.key,
-							songId === null
-								? { hamkubbyId: null, songState: "unknown" }
-								: { hamkubbyId: songId, songState: "song" },
-						)
-					}
+					candidateIds={target.original?.matchCandidates ?? []}
+					initialQuery={target.title}
+					context={target.original?.rawLine ?? target.title}
+					hasSong={target.hamkubbyId !== null}
+					onSelect={selectSong}
+				/>
+			)}
+			{target && dialog?.kind === "register" && (
+				<SongRegister
+					onClose={closeDialog}
+					title={target.title}
+					artist={target.artist}
+					context={target.original?.rawLine ?? ""}
+					onCreated={(song) => {
+						onSongCreated(song);
+						selectSong(song.id);
+					}}
+				/>
+			)}
+			{target && targetSong && dialog?.kind === "synonym" && (
+				<SynonymDialog
+					onClose={closeDialog}
+					song={targetSong}
+					candidates={synonymCandidates(target, targetSong.artist)}
+					onAdded={(songId, synonyms) => setAddedSynonyms((previous) => new Map(previous).set(songId, synonyms))}
 				/>
 			)}
 		</Box>

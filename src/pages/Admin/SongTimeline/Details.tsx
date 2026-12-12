@@ -30,13 +30,17 @@ import { FiArrowLeft, FiDownload, FiRefreshCw } from "react-icons/fi";
 import { MdOpenInNew } from "react-icons/md";
 import { useBlocker, useLocation, useParams } from "react-router-dom";
 import CommentPanel from "./CommentPanel";
+import ConfirmModal from "./ConfirmModal";
 import RowEditor from "./RowEditor";
+import { CreatedSong } from "./SongDialogs";
 import { PickerSong } from "./SongPicker";
 
 interface MinifiedSong {
 	i: number;
 	tl: string;
 	a: string;
+	g: string;
+	iof: boolean;
 	ia: boolean;
 }
 
@@ -57,6 +61,7 @@ function DetailsContent({ videoId }: { videoId: string }) {
 	const [isDirty, setIsDirty] = useState(false);
 	const [showAll, setShowAll] = useState(false);
 	const [reloadCount, setReloadCount] = useState(0);
+	const [isConfirming, setIsConfirming] = useState(false);
 	const { enableConfirmOnExit, disableConfirmOnExit } = useConfirmOnExit(true);
 	const job = useTimelineJob();
 
@@ -70,6 +75,18 @@ function DetailsContent({ videoId }: { videoId: string }) {
 		version: "admin",
 		api: "/songbook/minify",
 	});
+	const addSong = (song: CreatedSong) =>
+		queryClient.setQueryData<DefaultResponseData<MinifiedSong[]>>(
+			["admin", "/songbook/minify", undefined],
+			(previous) =>
+				previous && {
+					...previous,
+					data: [
+						...previous.data,
+						{ i: song.id, tl: song.title, a: song.artist, g: song.genre, iof: false, ia: true },
+					],
+				},
+		);
 	const songs = useMemo<PickerSong[]>(
 		() =>
 			(songbook.data?.data ?? []).map((song) => ({
@@ -134,6 +151,22 @@ function DetailsContent({ videoId }: { videoId: string }) {
 				// 영상 하나는 상태 조회보다 먼저 끝날 수 있어 상세도 함께 다시 받는다.
 				await job.refetch();
 				void detailQuery.refetch();
+			},
+			onError,
+		},
+	});
+
+	const classify = useServerMutation<unknown, { videoIds: string[]; excluded: boolean }, "admin">({
+		version: "admin",
+		api: `${TIMELINE_API}/videos/classify`,
+		mutationOptions: {
+			onSuccess: () => {
+				void detailQuery.refetch();
+				void job.refetch();
+				void queryClient.invalidateQueries({
+					predicate: ({ queryKey }) =>
+						typeof queryKey[1] === "string" && queryKey[1].startsWith(`${TIMELINE_API}/videos?`),
+				});
 			},
 			onError,
 		},
@@ -219,7 +252,14 @@ function DetailsContent({ videoId }: { videoId: string }) {
 				<Flex gap={2} wrap="wrap" mb={2}>
 					<Badge colorScheme={status.color}>{status.label}</Badge>
 					{video.draftEditedAt && (
-						<Badge colorScheme="blue">{formatUtcToKst(video.draftEditedAt, "text")} 편집</Badge>
+						<Badge colorScheme={video.status === "confirmed" ? "orange" : "blue"}>
+							{formatUtcToKst(video.draftEditedAt, "text")} {video.status === "confirmed" ? "확정 후 수정" : "편집"}
+						</Badge>
+					)}
+					{video.status === "confirmed" && video.draftEditedAt && (
+						<Text fontSize="xs" color="#edbc83">
+							다시 확정해야 가창 기록에 반영됩니다.
+						</Text>
 					)}
 				</Flex>
 				<Heading as="h1" size="md" lineHeight="1.5">
@@ -275,7 +315,10 @@ function DetailsContent({ videoId }: { videoId: string }) {
 							onChange={(event) => editVideo.mutate({ is3dRendered: event.target.checked })}
 						/>
 						<FormLabel htmlFor="is-3d" fontSize="sm" mb={0} ml={2}>
-							3D 방송
+							3D 방송{" "}
+							<Text as="span" fontSize="xs" color={mutedColor}>
+								전체 적용
+							</Text>
 						</FormLabel>
 					</FormControl>
 					<Flex gap={2} ml={{ md: "auto" }} wrap="wrap">
@@ -289,6 +332,18 @@ function DetailsContent({ videoId }: { videoId: string }) {
 						>
 							새로고침
 						</Button>
+						{video.status !== "confirmed" && video.status !== "excluded" && (
+							<Button
+								size="sm"
+								variant="outline"
+								isDisabled={isDirty || isBusy || job.running}
+								isLoading={classify.isPending}
+								title="가창 기록을 이미 직접 입력해 더 볼 필요가 없는 영상으로 분류합니다."
+								onClick={() => classify.mutate({ videoIds: [videoId], excluded: true })}
+							>
+								직접 처리함
+							</Button>
+						)}
 						<Button
 							as={CustomLink}
 							href={youtube.videoUrl(video.videoId)!}
@@ -306,7 +361,7 @@ function DetailsContent({ videoId }: { videoId: string }) {
 							leftIcon={<FiDownload />}
 							isLoading={collect.isPending || job.running}
 							loadingText="수집 중"
-							isDisabled={isEdited || video.status === "confirmed" || job.status?.job?.status === "paused"}
+							isDisabled={isEdited || video.status === "confirmed" || video.status === "excluded" || job.status?.job?.status === "paused"}
 							title={isEdited ? "편집한 초안은 다시 수집하지 않습니다." : undefined}
 							onClick={() => {
 								if (confirm("댓글을 새로 받아 초안을 다시 만듭니다."))
@@ -332,18 +387,34 @@ function DetailsContent({ videoId }: { videoId: string }) {
 						if (confirm(message)) rebuild.mutate({ revision: detail.revision, commentIds });
 					}}
 				/>
-				{video.status === "pending" ? (
+				{video.status === "pending" || video.status === "excluded" ? (
 					<Flex
 						bg={bgCard}
 						border="1px solid"
 						borderColor={borderColor}
 						rounded="xl"
 						minH="200px"
+						direction="column"
+						gap={4}
 						align="center"
 						justify="center"
 						p={4}
 					>
-						<Text color={mutedColor}>아직 수집하지 않은 영상입니다.</Text>
+						<Text color={mutedColor} textAlign="center">
+							{video.status === "excluded"
+								? "직접 처리함으로 분류한 영상입니다. 수집과 검수에서 빠집니다."
+								: "아직 수집하지 않은 영상입니다."}
+						</Text>
+						{video.status === "excluded" && (
+							<Button
+								size="sm"
+								variant="outline"
+								isLoading={classify.isPending}
+								onClick={() => classify.mutate({ videoIds: [videoId], excluded: false })}
+							>
+								분류 되돌리기
+							</Button>
+						)}
 					</Flex>
 				) : (
 					<RowEditor
@@ -354,10 +425,30 @@ function DetailsContent({ videoId }: { videoId: string }) {
 						onShowAllChange={setShowAll}
 						onDirtyChange={setIsDirty}
 						isSaving={saveRows.isPending}
+						onConfirm={() => {
+							if (video.broadcastDate) setIsConfirming(true);
+							else toast({ description: "방송 날짜를 먼저 입력해 주세요.", status: "warning" });
+						}}
+						onSongCreated={addSong}
 						onSave={(rows) => saveRows.mutate({ revision: detail.revision, rows })}
 					/>
 				)}
 			</Grid>
+			{isConfirming && (
+				<ConfirmModal
+					videoId={videoId}
+					onClose={() => setIsConfirming(false)}
+					onConfirmed={(data) => {
+						applyDetail({ msg: "", data });
+						setIsConfirming(false);
+						void job.refetch();
+						// 다른 관리자 화면이 확정 전 기록을 다시 쓰지 않게 새로 받도록 한다.
+						void queryClient.invalidateQueries({
+							predicate: ({ queryKey }) => queryKey[1] === "/histories",
+						});
+					}}
+				/>
+			)}
 			{unlinked.length > 0 && (
 				<Box
 					as="section"
