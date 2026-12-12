@@ -31,7 +31,7 @@ import { MdOpenInNew } from "react-icons/md";
 import { useBlocker, useLocation, useParams } from "react-router-dom";
 import CommentPanel from "./CommentPanel";
 import ConfirmModal from "./ConfirmModal";
-import RowEditor from "./RowEditor";
+import RowEditor, { CommonMemo } from "./RowEditor";
 import { CreatedSong } from "./SongDialogs";
 import { PickerSong } from "./SongPicker";
 import { PlayerControl } from "./RowItem";
@@ -62,6 +62,7 @@ function DetailsContent({ videoId }: { videoId: string }) {
 	const api = `${TIMELINE_API}/videos/${videoId}`;
 	const [isDirty, setIsDirty] = useState(false);
 	const [showAll, setShowAll] = useState(false);
+	const [commonMemo, setCommonMemo] = useState<CommonMemo>({ text: "", applied: "", keys: [] });
 	const [reloadCount, setReloadCount] = useState(0);
 	const [isConfirming, setIsConfirming] = useState(false);
 	const { enableConfirmOnExit, disableConfirmOnExit } = useConfirmOnExit(true);
@@ -458,6 +459,8 @@ function DetailsContent({ videoId }: { videoId: string }) {
 							player={player}
 							showAll={showAll}
 							onShowAllChange={setShowAll}
+							commonMemo={commonMemo}
+							onCommonMemoChange={setCommonMemo}
 							onDirtyChange={setIsDirty}
 							isSaving={saveRows.isPending}
 							onConfirm={() => {
@@ -480,7 +483,8 @@ function DetailsContent({ videoId }: { videoId: string }) {
 						>
 							<Text fontWeight="semibold">초안과 연결되지 않은 기존 기록 {unlinked.length}개</Text>
 							<Text fontSize="sm" color={mutedColor} mb={3}>
-								이미 입력된 가창 기록입니다. 맞는 행에서 곡을 고르고 저장하면 자동으로 연결됩니다.
+								이미 입력된 가창 기록입니다. 맞는 행에서 곡을 고르고 저장하면 자동으로 연결됩니다. 자동으로 연결되지
+								않으면 행의 기존 기록 목록에서 직접 고르세요.
 							</Text>
 							{unlinked.map((record) => (
 								<Flex key={record.id} gap={3} py={2} borderTop="1px solid" borderColor={borderColor} fontSize="sm">
@@ -503,6 +507,7 @@ function DetailsContent({ videoId }: { videoId: string }) {
 										{songName(record.hamkubbyId)}
 									</Text>
 									<Text color={mutedColor}>{record.sungOn}</Text>
+									{record.youtubeVideoId === null && <Badge colorScheme="yellow">영상 ID 없음</Badge>}
 									{!record.isActive && <Badge>비활성</Badge>}
 								</Flex>
 							))}

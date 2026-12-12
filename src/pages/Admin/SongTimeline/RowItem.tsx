@@ -1,8 +1,19 @@
 import { normalizeKeyword } from "@/lib/functions/normalized";
 import useColor from "@/lib/hooks/useColor";
-import { EditorRow, formatStart, isEndInvalid, parseStart, songStates, TimelineRecord, TimelineSongState } from "@/lib/timeline";
+import {
+	EditorRow,
+	formatStart,
+	isEndInvalid,
+	keptEndOf,
+	linkedRecordOf,
+	parseStart,
+	recordLength,
+	songStates,
+	TimelineRecord,
+	TimelineSongState,
+} from "@/lib/timeline";
 import { Badge, Box, Button, Flex, IconButton, Input, Select, Text } from "@chakra-ui/react";
-import { memo } from "react";
+import { memo, useRef } from "react";
 import { MdDelete, MdPlayArrow } from "react-icons/md";
 import { PickerSong } from "./SongPicker";
 
@@ -23,6 +34,8 @@ interface RowItemProps {
 	records: TimelineRecord[];
 	/** 직접 연결한 기록 id를 쉼표로 이은 값. memo 비교가 쉽도록 문자열로 받는다. */
 	takenRecordIds: string;
+	/** 시작을 바꾸면 종료도 같은 만큼 옮긴다. */
+	isEndLinked: boolean;
 	onChange: (key: string, changes: Partial<EditorRow>) => void;
 	onRemove: (key: string) => void;
 	onOpen: (key: string, dialog: RowDialog) => void;
@@ -33,15 +46,37 @@ const NONE = "none";
 // 종료 시간은 끝나는 순간을 들을 수 있게 조금 앞에서 재생한다.
 const END_PREVIEW_SECONDS = 5;
 
-function RowItem({ row, player, videoIs3d, songMap, records, takenRecordIds, onChange, onRemove, onOpen }: RowItemProps) {
+function RowItem({
+	row,
+	player,
+	videoIs3d,
+	songMap,
+	records,
+	takenRecordIds,
+	isEndLinked,
+	onChange,
+	onRemove,
+	onOpen,
+}: RowItemProps) {
 	const { borderColor, greenColor, yellowColor, mutedColor } = useColor();
 	const { original } = row;
 	const start = parseStart(row.startText);
 	const end = row.endText.trim() ? parseStart(row.endText) : null;
 	const name = row.title || original?.rawLine || "새 행";
-	const setCurrentTime = (field: "startText" | "endText") => {
+	const duration = start !== null && end !== null && end > start ? end - start : null;
+	// 입력 중간값에 종료가 틀어지지 않도록 시작 칸에 들어올 때의 길이를 기준으로 삼는다.
+	const focusedDurationRef = useRef<number | null>(null);
+	const changeStart = (startText: string, length: number | null) => {
+		const next = parseStart(startText);
+		const moves = isEndLinked && length !== null && next !== null;
+		onChange(row.key, moves ? { startText, endText: formatStart(next + length) } : { startText });
+	};
+	const setCurrentTime = (field: "start" | "end") => {
 		const time = player.getTime();
-		if (time !== null) onChange(row.key, { [field]: formatStart(Math.floor(time)) });
+		if (time === null) return;
+		const text = formatStart(Math.floor(time));
+		if (field === "start") changeStart(text, duration);
+		else onChange(row.key, { endText: text });
 	};
 
 	const startField = (
@@ -55,7 +90,10 @@ function RowItem({ row, player, videoIs3d, songMap, records, takenRecordIds, onC
 				placeholder="0:00:00"
 				value={row.startText}
 				isInvalid={start === null}
-				onChange={(event) => onChange(row.key, { startText: event.target.value })}
+				onFocus={() => {
+					focusedDurationRef.current = duration;
+				}}
+				onChange={(event) => changeStart(event.target.value, focusedDurationRef.current)}
 			/>
 			<IconButton
 				size="sm"
@@ -111,22 +149,23 @@ function RowItem({ row, player, videoIs3d, songMap, records, takenRecordIds, onC
 			? (original?.matchCandidates ?? []).flatMap((id) => songMap.get(id) ?? []).filter((item) => !item.deleted)
 			: [];
 
-	const savedRecord = records.find((record) => record.id === original?.songHistoryId);
-	// 곡·시간·노래 여부가 그대로이거나 시간을 그 기록에 맞췄을 때만 저장된 자동 연결을 보여 준다. 그 밖에는 저장할 때 서버가 다시 정한다.
+	const linkedRecord = linkedRecordOf(row, records);
+	const autoRecord = row.historyLinkManual ? undefined : linkedRecord;
+	// 곡·시간·노래 여부가 그대로일 때만 저장된 자동 연결 결과를 보여 준다. 그 밖에는 저장할 때 서버가 다시 정한다.
 	const isAutoCurrent =
 		original !== null &&
 		!original.historyLinkManual &&
 		original.hamkubbyId === row.hamkubbyId &&
-		(original.startSec === start || (savedRecord !== undefined && savedRecord.start === start)) &&
+		original.startSec === start &&
 		original.songState === row.songState;
 	const recordLabel = (record: TimelineRecord) => {
 		const difference = start === null ? 0 : start - (record.start ?? 0);
 		const suffix = difference ? ` (${difference > 0 ? "+" : "−"}${Math.abs(difference)}초)` : "";
 		const title = songMap.get(record.hamkubbyId)?.title ?? `곡 #${record.hamkubbyId}`;
 		const range = `${formatStart(record.start ?? 0)}${record.end ? ` ~ ${formatStart(record.end)}` : ""}`;
-		return `${range} ${title}${suffix}`;
+		const early = record.youtubeVideoId === null ? "[영상 ID 없음] " : "";
+		return `${early}${range} ${title}${suffix}`;
 	};
-	const autoRecord = isAutoCurrent ? savedRecord : undefined;
 	const autoLabel = autoRecord
 		? `자동: ${recordLabel(autoRecord)}`
 		: isAutoCurrent
@@ -135,10 +174,11 @@ function RowItem({ row, player, videoIs3d, songMap, records, takenRecordIds, onC
 	const takenIds = takenRecordIds.split(",");
 	const isBroken =
 		row.historyLinkManual && row.songHistoryId !== null && !records.some((record) => record.id === row.songHistoryId);
-	const linkedRecord = row.historyLinkManual ? records.find((record) => record.id === row.songHistoryId) : autoRecord;
 	const recordStart = linkedRecord?.start ?? null;
 	const recordEnd = linkedRecord?.end ?? null;
-	const playableEnd = end ?? recordEnd;
+	const recordDuration = recordLength(linkedRecord);
+	const keptEnd = keptEndOf(linkedRecord, start);
+	const playableEnd = end ?? keptEnd;
 	const is3d = row.is3dRendered ?? videoIs3d;
 	// 직접 고른 곡인데 댓글에 쓰인 이름이 노래책과 다르면 별칭으로 넣을 수 있게 한다.
 	const isPicked = original !== null && (original.hamkubbyId !== row.hamkubbyId || original.matchCandidates.length > 0);
@@ -159,7 +199,7 @@ function RowItem({ row, player, videoIs3d, songMap, records, takenRecordIds, onC
 						variant="outline"
 						aria-label={`${name} 시작을 현재 재생 시간으로`}
 						title="영상의 현재 시간을 시작 시간으로 넣습니다."
-						onClick={() => setCurrentTime("startText")}
+						onClick={() => setCurrentTime("start")}
 					>
 						현재
 					</Button>
@@ -173,8 +213,14 @@ function RowItem({ row, player, videoIs3d, songMap, records, takenRecordIds, onC
 							px={2}
 							textAlign="center"
 							aria-label={`${name} 종료 시간`}
-							placeholder={recordEnd ? formatStart(recordEnd) : "종료"}
-							title={recordEnd ? "비워 두면 기존 종료 시간을 그대로 둡니다." : undefined}
+							placeholder={keptEnd ? formatStart(keptEnd) : "종료"}
+							title={
+								!keptEnd
+									? undefined
+									: keptEnd === recordEnd
+										? "비워 두면 기존 종료 시간을 그대로 둡니다."
+										: "비워 두면 기존 기록의 곡 길이에 맞춰 이 시간으로 넣습니다."
+							}
 							value={row.endText}
 							isInvalid={isEndInvalid(row)}
 							onChange={(event) => onChange(row.key, { endText: event.target.value })}
@@ -194,7 +240,7 @@ function RowItem({ row, player, videoIs3d, songMap, records, takenRecordIds, onC
 						variant="outline"
 						aria-label={`${name} 종료를 현재 재생 시간으로`}
 						title="영상의 현재 시간을 종료 시간으로 넣습니다."
-						onClick={() => setCurrentTime("endText")}
+						onClick={() => setCurrentTime("end")}
 					>
 						현재
 					</Button>
@@ -318,7 +364,7 @@ function RowItem({ row, player, videoIs3d, songMap, records, takenRecordIds, onC
 							flexShrink={0}
 							aria-label={`${name} 시작 시간을 기존 기록(${formatStart(recordStart)})에 맞추기`}
 							title={`시작 시간을 기존 기록(${formatStart(recordStart)})에 맞춥니다.`}
-							onClick={() => onChange(row.key, { startText: formatStart(recordStart) })}
+							onClick={() => changeStart(formatStart(recordStart), duration)}
 						>
 							시작 {formatStart(recordStart)} 가져오기
 						</Button>
@@ -329,10 +375,34 @@ function RowItem({ row, player, videoIs3d, songMap, records, takenRecordIds, onC
 							variant="outline"
 							flexShrink={0}
 							aria-label={`${name} 종료 시간을 기존 기록(${formatStart(recordEnd)})에서 가져오기`}
-							title="기존 기록의 종료 시간을 넣습니다. 비워 두어도 기존 값은 그대로 남습니다."
+							title="기존 기록의 종료 시간을 그대로 넣습니다."
 							onClick={() => onChange(row.key, { endText: formatStart(recordEnd) })}
 						>
 							종료 {formatStart(recordEnd)} 가져오기
+						</Button>
+					)}
+					{recordDuration !== null && start !== null && start !== recordStart && start + recordDuration !== end && (
+						<Button
+							size="sm"
+							variant="outline"
+							flexShrink={0}
+							aria-label={`${name} 종료 시간을 기존 기록의 곡 길이에 맞추기`}
+							title={`기존 기록의 곡 길이만큼 지난 ${formatStart(start + recordDuration)}을 종료 시간으로 넣습니다.`}
+							onClick={() => onChange(row.key, { endText: formatStart(start + recordDuration) })}
+						>
+							길이 {formatStart(recordDuration)}로 맞추기
+						</Button>
+					)}
+					{linkedRecord?.memo && linkedRecord.memo !== row.memo && (
+						<Button
+							size="sm"
+							variant="outline"
+							flexShrink={0}
+							aria-label={`${name} 비고를 기존 기록에서 가져오기`}
+							title={`기존 비고 “${linkedRecord.memo}”를 넣습니다.`}
+							onClick={() => onChange(row.key, { memo: linkedRecord.memo ?? "" })}
+						>
+							비고 가져오기
 						</Button>
 					)}
 					<Input

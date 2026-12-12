@@ -67,6 +67,8 @@ export interface TimelineRow {
 
 export interface TimelineRecord {
 	id: number;
+	/** null이면 다시보기가 올라오기 전에 등록해 영상 ID가 비어 있는 같은 날짜의 기록 */
+	youtubeVideoId: string | null;
 	hamkubbyId: number;
 	start: number | null;
 	end: number | null;
@@ -116,7 +118,7 @@ export interface TimelineDetail {
 export const SONGBOOK_REFRESH_NOTICE =
 	"노래책 관리 화면을 열어 두었다면 새로고침한 뒤에 저장해 주세요. 그대로 저장하면 여기서 바꾼 내용이 되돌아갑니다.";
 
-export type TimelineDiffField = "hamkubbyId" | "sungOn" | "start" | "end" | "memo" | "is3dRendered";
+export type TimelineDiffField = "hamkubbyId" | "sungOn" | "start" | "end" | "memo" | "is3dRendered" | "youtubeVideoId";
 
 /** 확정하면 가창 기록에 생길 변화 */
 export interface TimelineDiff {
@@ -228,6 +230,29 @@ export const isEndInvalid = (row: EditorRow) => {
 	if (!row.endText.trim()) return false;
 	const end = parseStart(row.endText);
 	return end === null || end <= (parseStart(row.startText) ?? -1);
+};
+
+/** 화면에서 이 행과 이어진 기존 기록. 자동 연결은 아직 저장된 결과가 유효할 때만 준다. */
+export const linkedRecordOf = (row: EditorRow, records: readonly TimelineRecord[]) => {
+	if (row.historyLinkManual) return records.find((record) => record.id === row.songHistoryId);
+	const { original } = row;
+	if (!original || original.historyLinkManual) return undefined;
+	if (original.hamkubbyId !== row.hamkubbyId || original.songState !== row.songState) return undefined;
+	const saved = records.find((record) => record.id === original.songHistoryId);
+	// 영상 ID가 빈 기록은 시간으로 고르지 않으므로 시작을 바꿔도 연결이 그대로다.
+	const start = parseStart(row.startText);
+	return original.startSec === start || (saved && (saved.youtubeVideoId === null || saved.start === start)) ? saved : undefined;
+};
+
+/** 시작과 종료가 모두 올바르게 입력된 기록의 곡 길이(초) */
+export const recordLength = (record: TimelineRecord | undefined) =>
+	record?.start && record.end && record.end > record.start ? record.end - record.start : null;
+
+/** 종료를 비워 두고 확정했을 때 기록에 남는 종료 시간. 영상 ID가 빈 기록은 시간 기준이 달라 곡 길이만큼 옮긴다. */
+export const keptEndOf = (record: TimelineRecord | undefined, start: number | null) => {
+	const length = recordLength(record);
+	if (record?.youtubeVideoId === null && length !== null && start !== null) return start + length;
+	return record?.end || null;
 };
 
 /** 저장 본문의 행. 변경 여부도 이 값으로 비교한다. */

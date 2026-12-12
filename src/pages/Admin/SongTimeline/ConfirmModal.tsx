@@ -45,6 +45,7 @@ const fieldLabels: Record<TimelineDiffField, string> = {
 	end: "종료",
 	memo: "비고",
 	is3dRendered: "3D",
+	youtubeVideoId: "영상 ID",
 };
 const heldReasons = {
 	unknown: "미확인",
@@ -94,6 +95,7 @@ export default function ConfirmModal({ videoId, onClose, onConfirmed }: ConfirmM
 		if (value === null || value === "") return "없음";
 		if (field === "hamkubbyId") return songName(Number(value));
 		if (field === "start" || field === "end") return formatStart(Number(value));
+		if (field === "youtubeVideoId") return "이 영상";
 		if (field === "is3dRendered") return value ? "켜짐" : "꺼짐";
 		return String(value);
 	};

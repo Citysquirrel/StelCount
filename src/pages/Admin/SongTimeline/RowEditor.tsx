@@ -1,18 +1,38 @@
 import { ObservatoryButton } from "@/components/layout/Observatory";
 import useColor from "@/lib/hooks/useColor";
 import { normalizeKeyword } from "@/lib/functions/normalized";
-import { EditorRow, isEndInvalid, parseStart, PayloadRow, TimelineDetail, toEditorRow, toPayloadRow } from "@/lib/timeline";
-import { Box, Button, ButtonGroup, Flex, Text } from "@chakra-ui/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+	EditorRow,
+	isEndInvalid,
+	linkedRecordOf,
+	parseStart,
+	PayloadRow,
+	TimelineDetail,
+	toEditorRow,
+	toPayloadRow,
+} from "@/lib/timeline";
+import { Box, Button, ButtonGroup, Checkbox, Flex, Input, Text, useToast } from "@chakra-ui/react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { FiCheck, FiPlus, FiSave } from "react-icons/fi";
+import { useSessionStorage } from "usehooks-ts";
 import RowItem, { EditorSongMap, PlayerControl, RowDialog } from "./RowItem";
 import { CreatedSong, SongRegister, SynonymDialog } from "./SongDialogs";
 import SongPicker, { PickerSong } from "./SongPicker";
+
+/** 공통 비고. 저장하면 편집기가 새로 만들어지므로 부모가 들고 있는다. */
+export interface CommonMemo {
+	text: string;
+	/** 마지막으로 넣은 문구와 그 행. 문구를 바꿔 다시 넣을 때 함께 바꾼다. */
+	applied: string;
+	keys: string[];
+}
 
 interface RowEditorProps {
 	detail: TimelineDetail;
 	songbook: PickerSong[];
 	player: PlayerControl;
+	commonMemo: CommonMemo;
+	onCommonMemoChange: (commonMemo: CommonMemo) => void;
 	showAll: boolean;
 	onShowAllChange: (showAll: boolean) => void;
 	onDirtyChange: (dirty: boolean) => void;
@@ -29,6 +49,8 @@ export default function RowEditor({
 	detail,
 	songbook,
 	player,
+	commonMemo,
+	onCommonMemoChange,
 	showAll,
 	onShowAllChange,
 	onDirtyChange,
@@ -38,7 +60,9 @@ export default function RowEditor({
 	onSongCreated,
 }: RowEditorProps) {
 	const { bgCard, borderColor, headerBg, mutedColor } = useColor();
+	const toast = useToast();
 	const [rows, setRows] = useState<EditorRow[]>(() => detail.rows.map(toEditorRow));
+	const [isEndLinked, setIsEndLinked] = useSessionStorage("timeline-end-linked", false);
 	const [dialog, setDialog] = useState<{ key: string; kind: RowDialog } | null>(null);
 	const [addedSynonyms, setAddedSynonyms] = useState<ReadonlyMap<number, string[]>>(new Map());
 
@@ -100,6 +124,33 @@ export default function RowEditor({
 		};
 		// 저장하면 시작 시간 순으로 정렬된다. 추가한 행은 바로 보이도록 맨 위에 둔다.
 		setRows((previous) => [row, ...previous]);
+	};
+	const memoText = commonMemo.text.trim();
+	const applyCommonMemo = () => {
+		const isApplied = (row: EditorRow) =>
+			commonMemo.applied !== "" && row.memo === commonMemo.applied && commonMemo.keys.includes(row.key);
+		const keys = rows
+			.filter(
+				(row) =>
+					row.songState === "song" &&
+					(isApplied(row) || (memoText !== "" && !row.memo.trim() && !linkedRecordOf(row, detail.records)?.memo)),
+			)
+			.map((row) => row.key);
+		if (keys.length) {
+			const targets = new Set(keys);
+			setRows((previous) => previous.map((row) => (targets.has(row.key) ? { ...row, memo: memoText } : row)));
+			onCommonMemoChange({ ...commonMemo, applied: memoText, keys });
+		}
+		toast.close("common-memo");
+		toast({
+			id: "common-memo",
+			description: !keys.length
+				? "비고가 빈 노래 행이 없습니다."
+				: memoText
+					? `${keys.length}행에 넣었습니다. 저장해야 반영됩니다.`
+					: `넣었던 공통 비고 ${keys.length}행을 비웠습니다.`,
+			status: keys.length ? "success" : "info",
+		});
 	};
 	const openDialog = useCallback((key: string, kind: RowDialog) => setDialog({ key, kind }), []);
 	const closeDialog = () => setDialog(null);
@@ -206,6 +257,48 @@ export default function RowEditor({
 					</ObservatoryButton>
 				</Flex>
 			</Flex>
+			<Flex
+				as="form"
+				px={3}
+				py={2}
+				gap={2}
+				wrap="wrap"
+				align="center"
+				borderBottom="1px solid"
+				borderColor={borderColor}
+				onSubmit={(event: FormEvent) => {
+					event.preventDefault();
+					if (memoText || commonMemo.applied) applyCommonMemo();
+				}}
+			>
+				<Input
+					size="sm"
+					flex="1 1 160px"
+					maxW={{ md: "280px" }}
+					aria-label="공통 비고"
+					placeholder="공통 비고"
+					maxLength={255}
+					value={commonMemo.text}
+					onChange={(event) => onCommonMemoChange({ ...commonMemo, text: event.target.value })}
+				/>
+				<Button
+					size="sm"
+					type="submit"
+					variant="outline"
+					isDisabled={!memoText && !commonMemo.applied}
+					title="비고가 빈 노래 행에 넣습니다. 기존 기록에 비고가 있는 행은 건너뛰고, 앞서 넣은 공통 비고는 새 문구로 바꿉니다."
+				>
+					{memoText || !commonMemo.applied ? "빈 비고에 넣기" : "넣은 비고 비우기"}
+				</Button>
+				<Checkbox
+					size="sm"
+					ml={{ md: "auto" }}
+					isChecked={isEndLinked}
+					onChange={(event) => setIsEndLinked(event.target.checked)}
+				>
+					시작을 바꾸면 종료도 같은 만큼 이동
+				</Checkbox>
+			</Flex>
 			{visible.map((row) => (
 				<RowItem
 					key={row.key}
@@ -215,6 +308,7 @@ export default function RowEditor({
 					songMap={songMap}
 					records={detail.records}
 					takenRecordIds={takenRecordIds}
+					isEndLinked={isEndLinked}
 					onChange={change}
 					onRemove={remove}
 					onOpen={openDialog}
