@@ -3,7 +3,7 @@ import { CustomLink } from "@/components/Link";
 import { ObservatoryButton } from "@/components/layout/Observatory";
 import { Box, Drawer, DrawerContent, DrawerOverlay, Flex, HStack, IconButton, Text, Tooltip, VStack, useMediaQuery, useToast } from "@chakra-ui/react";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { FiBook, FiHome, FiList, FiMenu, FiMessageSquare, FiMusic, FiRefreshCw, FiSettings, FiUsers, FiVideo, FiYoutube } from "react-icons/fi";
+import { FiBook, FiFolder, FiHome, FiList, FiMenu, FiMessageSquare, FiMusic, FiRefreshCw, FiSettings, FiUsers, FiVideo, FiYoutube } from "react-icons/fi";
 import { Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../../lib/hooks/useAuth";
 import { NotExist } from "../NotExist";
@@ -37,6 +37,16 @@ const navigationGroups = [
 	},
 ];
 const navigation = navigationGroups.flatMap(({ items }) => items);
+
+// 그룹 아이콘 중앙에서 내려오는 세로선과 메뉴마다 뻗는 가지. 마지막 메뉴에서 끝난다.
+const treeBranch = {
+	position: "relative",
+	ml: "20px",
+	pl: "16px",
+	_before: { content: '""', position: "absolute", left: 0, top: 0, h: "full", borderLeft: "1px solid #5a4f78" },
+	_after: { content: '""', position: "absolute", left: 0, top: "50%", w: "12px", borderTop: "1px solid #5a4f78" },
+	"&:last-of-type::before": { h: "50%" },
+};
 
 export function NewAdmin() {
 	return <AdminLoadingProvider><AdminWorkspace /></AdminLoadingProvider>;
@@ -100,12 +110,19 @@ function AdminWorkspace() {
 				<Flex id="admin-sidebar-content" flex={1} direction="column" px={sidebarExpanded ? 3 : 2} pb={4} gap={6}>
 					<VStack as="nav" aria-label="관리자 메뉴" spacing={1} align="stretch">
 						{navigationGroups.map(({ title, items }) => (
-							<VStack key={title ?? "home"} role={title ? "group" : undefined} aria-label={title} spacing={1} align="stretch">
+							<Box key={title ?? "home"} role={title ? "group" : undefined} aria-label={title}>
 								{title && (sidebarExpanded
-									? <Text aria-hidden px={3} pt={4} pb={1} fontSize="11px" letterSpacing=".06em" color="var(--obs-muted)">{title}</Text>
+									? <HStack aria-hidden px={3} pt={3} pb={1} spacing={3} color="#f1edf8">
+										<Box as={FiFolder} boxSize="18px" flexShrink={0} color="var(--obs-accent)" />
+										<Text fontSize="sm" fontWeight="bold">{title}</Text>
+									</HStack>
 									: <Box my={2} borderTop="1px solid var(--obs-line)" />)}
-								{items.map(({ path, label, icon }) => <NavItem key={path} icon={icon} label={label} to={`/admin/${path}`} isExpanded={sidebarExpanded} onClick={() => { setIsDrawerOpen(false); if (isCompact) setIsExpanded(false); }} />)}
-							</VStack>
+								{items.map(({ path, label, icon }) => (
+									<Box key={path} py="2px" sx={title && sidebarExpanded ? treeBranch : undefined}>
+										<NavItem icon={icon} label={label} to={`/admin/${path}`} isExpanded={sidebarExpanded} onClick={() => { setIsDrawerOpen(false); if (isCompact) setIsExpanded(false); }} />
+									</Box>
+								))}
+							</Box>
 						))}
 					</VStack>
 					<Box mt="auto" pt={5} borderTop="1px solid var(--obs-line)">
