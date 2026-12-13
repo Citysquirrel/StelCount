@@ -47,6 +47,7 @@ const NONE = "none";
 const END_PREVIEW_SECONDS = 5;
 // 초록·노랑 배경색을 유지한 채 밝기만 올린다.
 const rowHover = { backgroundImage: "linear-gradient(#ffffff12, #ffffff12)" };
+const emptyMemoStyle = { bg: "#edbc8326", borderColor: "#edbc83", _hover: { borderColor: "#edbc83" } };
 
 function RowItem({
 	row,
@@ -189,6 +190,7 @@ function RowItem({
 	const canAddSynonym =
 		isPicked && song !== undefined && writtenNames.length > 0 && !writtenNames.some((value) => songNames.includes(value));
 	const needsReview = row.songState === "unknown" || row.hamkubbyId === null;
+	const isMemoEmpty = row.songState === "song" && !row.memo.trim() && !linkedRecord?.memo;
 
 	return (
 		<Box
@@ -419,6 +421,7 @@ function RowItem({
 						w="auto"
 						flex="1 1 140px"
 						minW={0}
+						{...(isMemoEmpty && emptyMemoStyle)}
 						aria-label={`${name} 비고`}
 						placeholder={linkedRecord?.memo ? `기존: ${linkedRecord.memo}` : "비고"}
 						title={linkedRecord?.memo ? "비워 두면 기존 비고를 그대로 둡니다." : undefined}
