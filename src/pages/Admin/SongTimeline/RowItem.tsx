@@ -167,7 +167,8 @@ function RowItem({
 		const title = songMap.get(record.hamkubbyId)?.title ?? `곡 #${record.hamkubbyId}`;
 		const range = `${formatStart(record.start ?? 0)}${record.end ? ` ~ ${formatStart(record.end)}` : ""}`;
 		const early = record.youtubeVideoId === null ? "[영상 ID 없음] " : "";
-		return `${early}${range} ${title}${suffix}`;
+		const inactive = record.isActive ? "" : "[비활성] ";
+		return `${early}${inactive}${range} ${title}${suffix}`;
 	};
 	const autoLabel = autoRecord
 		? `자동: ${recordLabel(autoRecord)}`
@@ -442,6 +443,23 @@ function RowItem({
 						onClick={() => onChange(row.key, { is3dRendered: !is3d === videoIs3d ? null : !is3d })}
 					>
 						3D
+					</Button>
+					<Button
+						size="sm"
+						flexShrink={0}
+						colorScheme={row.isActive ? "green" : "orange"}
+						variant={row.isActive ? "outline" : "solid"}
+						aria-label={`${name} 활성 여부: ${row.isActive ? "활성" : "비활성"}`}
+						title={
+							!row.isActive
+								? "확정하면 비활성으로 저장합니다. 누르면 활성으로 바꿉니다."
+								: linkedRecord && !linkedRecord.isActive
+									? "기존 기록은 비활성입니다. 확정하면 활성으로 바뀝니다."
+									: "확정하면 활성으로 저장합니다. 누르면 비활성으로 바꿉니다."
+						}
+						onClick={() => onChange(row.key, { isActive: !row.isActive })}
+					>
+						{row.isActive ? "활성" : "비활성"}
 					</Button>
 				</Flex>
 			</Flex>

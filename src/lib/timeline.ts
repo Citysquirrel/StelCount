@@ -62,6 +62,8 @@ export interface TimelineRow {
 	historyLinkManual: boolean;
 	/** null이면 영상의 3D 여부를 따른다. */
 	is3dRendered: boolean | null;
+	/** 확정했을 때 가창 기록의 활성 여부 */
+	isActive: boolean;
 	brokenLink: boolean;
 }
 
@@ -118,13 +120,21 @@ export interface TimelineDetail {
 export const SONGBOOK_REFRESH_NOTICE =
 	"노래책 관리 화면을 열어 두었다면 새로고침한 뒤에 저장해 주세요. 그대로 저장하면 여기서 바꾼 내용이 되돌아갑니다.";
 
-export type TimelineDiffField = "hamkubbyId" | "sungOn" | "start" | "end" | "memo" | "is3dRendered" | "youtubeVideoId";
+export type TimelineDiffField = "hamkubbyId" | "sungOn" | "start" | "end" | "memo" | "is3dRendered" | "isActive" | "youtubeVideoId";
 
 /** 확정하면 가창 기록에 생길 변화 */
 export interface TimelineDiff {
 	revision: string;
 	broadcastDate: string;
-	adds: { rowId: number; hamkubbyId: number; start: number; end: number | null; memo: string | null; is3dRendered: boolean }[];
+	adds: {
+		rowId: number;
+		hamkubbyId: number;
+		start: number;
+		end: number | null;
+		memo: string | null;
+		is3dRendered: boolean;
+		isActive: boolean;
+	}[];
 	updates: {
 		rowId: number;
 		recordId: number;
@@ -191,6 +201,7 @@ export interface EditorRow {
 	songHistoryId: number | null;
 	historyLinkManual: boolean;
 	is3dRendered: boolean | null;
+	isActive: boolean;
 	/** 불러온 행. 새로 추가한 행은 null */
 	original: TimelineRow | null;
 }
@@ -222,6 +233,7 @@ export const toEditorRow = (row: TimelineRow): EditorRow => ({
 	songHistoryId: row.songHistoryId,
 	historyLinkManual: row.historyLinkManual,
 	is3dRendered: row.is3dRendered,
+	isActive: row.isActive,
 	original: row,
 });
 
@@ -269,5 +281,6 @@ export const toPayloadRow = (row: EditorRow) => ({
 	songHistoryId: row.historyLinkManual ? row.songHistoryId : null,
 	historyLinkManual: row.historyLinkManual,
 	is3dRendered: row.is3dRendered,
+	isActive: row.isActive,
 });
 export type PayloadRow = ReturnType<typeof toPayloadRow>;

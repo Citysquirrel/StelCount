@@ -120,6 +120,7 @@ export default function RowEditor({
 			songHistoryId: null,
 			historyLinkManual: false,
 			is3dRendered: null,
+			isActive: true,
 			original: null,
 		};
 		// 저장하면 시작 시간 순으로 정렬된다. 추가한 행은 바로 보이도록 맨 위에 둔다.

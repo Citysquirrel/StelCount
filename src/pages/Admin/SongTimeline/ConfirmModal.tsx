@@ -45,6 +45,7 @@ const fieldLabels: Record<TimelineDiffField, string> = {
 	end: "종료",
 	memo: "비고",
 	is3dRendered: "3D",
+	isActive: "활성 여부",
 	youtubeVideoId: "영상 ID",
 };
 const heldReasons = {
@@ -97,6 +98,7 @@ export default function ConfirmModal({ videoId, onClose, onConfirmed }: ConfirmM
 		if (field === "start" || field === "end") return formatStart(Number(value));
 		if (field === "youtubeVideoId") return "이 영상";
 		if (field === "is3dRendered") return value ? "켜짐" : "꺼짐";
+		if (field === "isActive") return value ? "활성" : "비활성";
 		return String(value);
 	};
 	const isChecked = (key: string) => !unchecked.has(key);
@@ -173,6 +175,7 @@ export default function ConfirmModal({ videoId, onClose, onConfirmed }: ConfirmM
 											{formatStart(item.start)}
 											{item.end !== null && ` ~ ${formatStart(item.end)}`} {songName(item.hamkubbyId)}
 											{item.is3dRendered && <Badge ml={2}>3D</Badge>}
+											{!item.isActive && <Badge ml={2} colorScheme="orange">비활성</Badge>}
 											{item.memo && (
 												<Text as="span" color={mutedColor}>
 													{" "}
