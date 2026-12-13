@@ -45,6 +45,8 @@ const AUTO = "auto";
 const NONE = "none";
 // 종료 시간은 끝나는 순간을 들을 수 있게 조금 앞에서 재생한다.
 const END_PREVIEW_SECONDS = 5;
+// 초록·노랑 배경색을 유지한 채 밝기만 올린다.
+const rowHover = { backgroundImage: "linear-gradient(#ffffff12, #ffffff12)" };
 
 function RowItem({
 	row,
@@ -133,7 +135,7 @@ function RowItem({
 
 	if (row.songState === "not_song") {
 		return (
-			<Flex align="center" gap={2} px={3} py={1} borderBottom="1px solid" borderColor={borderColor}>
+			<Flex align="center" gap={2} px={3} py={1} borderBottom="1px solid" borderColor={borderColor} _hover={rowHover}>
 				{startField}
 				<Text flex={1} minW={0} fontSize="sm" color={mutedColor} noOfLines={1} title={original?.rawLine ?? undefined}>
 					{[row.title, row.artist].filter(Boolean).join(" - ") || original?.rawLine || "내용 없음"}
@@ -189,7 +191,14 @@ function RowItem({
 	const needsReview = row.songState === "unknown" || row.hamkubbyId === null;
 
 	return (
-		<Box px={3} py={3} borderBottom="1px solid" borderColor={borderColor} bg={needsReview ? yellowColor : greenColor}>
+		<Box
+			px={3}
+			py={3}
+			borderBottom="1px solid"
+			borderColor={borderColor}
+			bg={needsReview ? yellowColor : greenColor}
+			_hover={rowHover}
+		>
 			<Flex gap={2} wrap="wrap" align="center">
 				{/* 줄이 바뀌어도 시간과 "현재" 버튼이 떨어지지 않게 묶는다. */}
 				<Flex gap={2} align="center">

@@ -278,7 +278,7 @@ function DetailsContent({ videoId }: { videoId: string }) {
 						</Text>
 					)}
 				</Flex>
-				<Heading as="h1" size="md" lineHeight="1.5">
+				<Heading as="h1" size="md" lineHeight="1.5" userSelect="text">
 					{video.title ?? video.videoId}
 				</Heading>
 				<Flex gap={4} mt={4} wrap="wrap" align="flex-end">
