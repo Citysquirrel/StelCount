@@ -20,7 +20,6 @@ import { useAuth } from "./lib/hooks/useAuth";
 import { CAFE_WRITE_URL } from "./lib/constant";
 import { elapsedTimeText } from "./lib/functions/etc";
 import { useNow } from "./lib/hooks/useNow";
-import { useHotkeys } from "react-hotkeys-hook";
 
 function App() {
 	const { pathname } = useLocation();
@@ -44,9 +43,6 @@ function App() {
 	};
 
 	useNow();
-	useHotkeys("ctrl+alt+l", () => {
-		nav("/login")();
-	});
 
 	const [timeGap, timeText] = elapsedTimeText(new Date(fetchInfo.stellar?.date || "1000-01-01T09:00:00.000Z"), now);
 

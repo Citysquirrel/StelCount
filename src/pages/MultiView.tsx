@@ -72,7 +72,7 @@ import {
 	MdSwapVert,
 } from "react-icons/md";
 import { TbForbid, TbResize } from "react-icons/tb";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useRecoilState } from "recoil";
 import { useLocalStorage } from "usehooks-ts";
 import { v4 } from "uuid";
@@ -128,7 +128,6 @@ function writeAutoOpenedSessions(sessions: Map<string, string>) {
 }
 
 export function MultiView() {
-	const navigate = useNavigate();
 	const refs = useRef(Array.from({ length: 12 }, () => true).map(() => createRef<HTMLIFrameElement>()));
 	const chatRef = useRef<HTMLIFrameElement>(null);
 	const [frameSize, setFrameSize] = useState({ width: 0, height: 0 });
@@ -514,10 +513,6 @@ export function MultiView() {
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [streams]);
-
-	useHotkeys("ctrl+alt+l", () => {
-		navigate("/login");
-	});
 
 	const streamContainerWidth = isInnerChatOpen ? `calc(100vw - 350px)` : "100vw";
 	const browser = getBrowserInfo();

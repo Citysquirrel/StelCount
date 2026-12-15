@@ -1,15 +1,17 @@
 /* eslint-disable @typescript-eslint/ban-types */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { AUTH_EXPIRED_EVENT, hasAuthHint } from "./auth";
 
 export interface ServerAPIMap {
 	none: "";
 	v1:
 		| "/debug-sentry"
-		| "/user/me"
-		| "/naver"
-		| "/login"
-		| "/signup"
-		| "/logout"
+		| "/visit"
+		| "/auth/me"
+		| "/auth/login"
+		| "/auth/naver"
+		| "/auth/refresh"
+		| "/auth/logout"
 		| "/yid"
 		| "/ypid"
 		| "/stellars"
@@ -188,19 +190,43 @@ interface FetchServerOption<B = any> extends Omit<FetchOptions, "body"> {
 	isNotAPI?: boolean;
 }
 
+function serverUrl(version: Version, cleanApi: string, isNotAPI?: boolean) {
+	const baseUrl = (import.meta.env.VITE_SERVER_URL ?? "").replace(/\/$/, "");
+	const apiSegment = isNotAPI ? "" : "api";
+	const versionSegment = version === "none" ? "" : version === "admin" ? "sq" : version;
+	const urlPath = [apiSegment, versionSegment].filter(Boolean).join("/");
+	return `${baseUrl}/${urlPath}${cleanApi}`.replace(/\/+/g, "/").replace(":/", "://");
+}
+
+const AUTH_FLOW_APIS = ["/auth/login", "/auth/naver", "/auth/refresh", "/auth/logout"];
+
+// 직후에 401을 받은 요청들도 같은 갱신 결과를 쓰도록 잠시 유지한다
+const REFRESH_SHARE_MS = 5000;
+let refreshing: Promise<boolean> | null = null;
+
+function refreshSession() {
+	refreshing ??= fetch_(serverUrl("v1", "/auth/refresh"), {
+		method: "POST",
+		headers: { "X-Requested-With": "XMLHttpRequest" },
+		credentials: "include",
+	})
+		.then((res) => {
+			// 5xx·타임아웃은 일시 장애이므로 로그인 상태를 건드리지 않는다
+			if (res.status === 401) window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+			return res.status === 200;
+		})
+		.finally(() => setTimeout(() => (refreshing = null), REFRESH_SHARE_MS));
+	return refreshing;
+}
+
 export async function fetchServer<TData = any, V extends Version = Version, TBody = any>(
 	version: V,
 	// eslint-disable-next-line @typescript-eslint/ban-types
 	api: ServerAPIMap[V] | (string & {}),
 	options?: FetchServerOption<TBody>,
 ): Promise<FetchResponse<TData>> {
-	const baseUrl = (import.meta.env.VITE_SERVER_URL ?? "").replace(/\/$/, "");
-	const apiSegment = options?.isNotAPI ? "" : "api";
-	const versionSegment = version === "none" ? "" : version === "admin" ? "sq" : version;
 	const cleanApi = api.startsWith("/") ? api : `/${api}`;
-
-	const urlPath = [apiSegment, versionSegment].filter(Boolean).join("/");
-	const fullUrl = `${baseUrl}/${urlPath}${cleanApi}`.replace(/\/+/g, "/").replace(":/", "://");
+	const fullUrl = serverUrl(version, cleanApi, options?.isNotAPI);
 
 	// serializedBody의 타입을 명시적으로 BodyInit | undefined로 지정
 	let serializedBody: BodyInit | undefined = options?.body as unknown as BodyInit;
@@ -232,13 +258,20 @@ export async function fetchServer<TData = any, V extends Version = Version, TBod
 		defaultHeaders["Content-Type"] = "application/json";
 	}
 
-	return await fetch_<TData>(fullUrl, {
-		...options,
-		body: serializedBody, // ✅ 에러 없이 안전하게 주입됨
-		headers: {
-			...defaultHeaders,
-			...options?.headers,
-		},
-		credentials: "include",
-	});
+	const request = () =>
+		fetch_<TData>(fullUrl, {
+			...options,
+			body: serializedBody, // ✅ 에러 없이 안전하게 주입됨
+			headers: {
+				...defaultHeaders,
+				...options?.headers,
+			},
+			credentials: "include",
+		});
+
+	const res = await request();
+	// access token 만료 시 refresh 후 한 번만 재시도. 로그인·갱신 흐름 자체와 비로그인 방문자는 제외
+	const isAuthFlow = version === "v1" && AUTH_FLOW_APIS.some((path) => cleanApi.startsWith(path));
+	if (res.status !== 401 || version === "none" || isAuthFlow || options?.signal?.aborted || !hasAuthHint()) return res;
+	return (await refreshSession()) ? await request() : res;
 }
