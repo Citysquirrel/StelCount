@@ -140,6 +140,8 @@ export function MultiView() {
 	// 새로고침 뒤에도 수동으로 닫은 방송을 같은 회차에서 다시 열지 않도록 탭 단위로 보관한다.
 	const autoOpenedSessions = useRef<Map<string, string>>(readAutoOpenedSessions());
 	const unseenAutoOpenCount = useRef(0);
+	// 페이지를 연 직후 첫 목록 응답으로 켜는 방송만 진입 기록을 덮어쓴다. 그 뒤의 자동 켜기는 직접 추가처럼 새 기록을 쌓는다.
+	const isEntryAutoOpen = useRef(true);
 	const { notify } = useNotification();
 	const [configState, setConfigState] = useState<ConfigState>({
 		chatToLeft: false,
@@ -446,9 +448,13 @@ export function MultiView() {
 				params.set(STREAMS_PARAM_NAME, next.join(PARAMS_DELIMITER));
 				return params;
 			},
-			{ replace: true },
+			{ replace: isEntryAutoOpen.current },
 		);
 	}, [data, customStreams, userSetting.multiViewAutoOpen, streamsParam, setSearchParams, notify]);
+
+	useEffect(() => {
+		if (!isLoading && !isCustomLoading) isEntryAutoOpen.current = false;
+	}, [isLoading, isCustomLoading]);
 
 	useEffect(() => {
 		const restoreTitle = () => {
