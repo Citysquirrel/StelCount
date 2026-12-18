@@ -6,6 +6,7 @@ import { displayPriority } from "@/lib/functions/display";
 import { formatUtcToKst } from "@/lib/functions/date";
 import { createHistoryId, formatDateToYYYYMMDD, formatTime, parseTimeToSeconds } from "@/lib/functions/etc";
 import { normalizeKeyword } from "@/lib/functions/normalized";
+import { createSongSearch } from "@/lib/functions/search";
 import { youtube } from "@/lib/functions/platforms";
 import VALIDATION from "@/lib/functions/validation";
 import { useServerMutation, useServerQuery } from "@/lib/hooks/useServerApi";
@@ -499,12 +500,17 @@ export function SongHistoryComponent() {
 	}, []);
 
 	// Mark: - custom selector handler
-	const availableOptions = useMemo(
+	const searchSongbook = useMemo(
 		() =>
-			getAllSongbookData.data?.data.filter(
-				(item) => item.ia && item.tl.toLowerCase().includes(songbookSelectorValue.toLowerCase()),
-			) || [],
-		[getAllSongbookData.data?.data, songbookSelectorValue],
+			createSongSearch(
+				(getAllSongbookData.data?.data ?? []).filter((item) => item.ia),
+				(item) => ({ title: item.tl, artist: item.a }),
+			),
+		[getAllSongbookData.data?.data],
+	);
+	const availableOptions = useMemo(
+		() => searchSongbook(songbookSelectorValue),
+		[searchSongbook, songbookSelectorValue],
 	);
 
 	useEffect(() => {

@@ -11,8 +11,7 @@ import { ObservatoryHeader, ObservatoryShell } from "./components/layout/Observa
 import { MdCreate, MdDarkMode, MdHome, MdLightMode, MdSettings } from "react-icons/md";
 import { GrMultiple } from "react-icons/gr";
 import { useRecoilState } from "recoil";
-import { serverErrorState, isStellarLoadingState, backgroundColorState, fetchInfoState, nowState } from "./lib/Atom";
-import { ServerErrorPage } from "./pages/ServerErrorPage";
+import { isStellarLoadingState, backgroundColorState, fetchInfoState, nowState } from "./lib/Atom";
 import { LoadingAtCorner } from "./components/Loading";
 import { ImListNumbered } from "react-icons/im";
 import { IoReload } from "react-icons/io5";
@@ -26,7 +25,6 @@ function App() {
 	const nav = useNavigateEvent();
 	const { colorMode, toggleColorMode } = useColorMode();
 	const [isStellarLoading] = useRecoilState(isStellarLoadingState);
-	const [serverError] = useRecoilState(serverErrorState);
 	const [backgroundColor] = useRecoilState(backgroundColorState);
 	const [fetchInfo] = useRecoilState(fetchInfoState);
 	const [now] = useRecoilState(nowState);
@@ -46,7 +44,6 @@ function App() {
 
 	const [timeGap, timeText] = elapsedTimeText(new Date(fetchInfo.stellar?.date || "1000-01-01T09:00:00.000Z"), now);
 
-	if (serverError.isError) return <ServerErrorPage />;
 	if (pathname === "/admin" || pathname.startsWith("/admin/")) {
 		return (
 			<DarkMode>

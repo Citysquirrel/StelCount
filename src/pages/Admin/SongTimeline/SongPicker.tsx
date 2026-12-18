@@ -1,5 +1,5 @@
 import { AdminModalContent } from "@/components/Modal";
-import { normalizeKeyword } from "@/lib/functions/normalized";
+import { createSongSearch } from "@/lib/functions/search";
 import useColor from "@/lib/hooks/useColor";
 import {
 	Badge,
@@ -51,13 +51,11 @@ export default function SongPicker({
 	const [query, setQuery] = useState(candidateIds.length ? "" : initialQuery);
 	const [highlighted, setHighlighted] = useState(0);
 
+	const searchSongs = useMemo(() => createSongSearch(songs, (song) => song), [songs]);
 	const results = useMemo(() => {
-		const keyword = normalizeKeyword(query);
-		if (!keyword) return candidateIds.flatMap((id) => songs.find((song) => song.id === id) ?? []);
-		return songs
-			.filter((song) => normalizeKeyword(`${song.title} ${song.artist}`).includes(keyword))
-			.slice(0, RESULT_LIMIT);
-	}, [query, songs, candidateIds]);
+		if (!query.trim()) return candidateIds.flatMap((id) => songs.find((song) => song.id === id) ?? []);
+		return searchSongs(query).slice(0, RESULT_LIMIT);
+	}, [query, songs, searchSongs, candidateIds]);
 
 	const move = (index: number) => {
 		setHighlighted(index);

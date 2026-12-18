@@ -35,7 +35,7 @@ export const routeObj: RouteObject[] = [
 	{
 		path: "/",
 		element: <AppV2 />,
-		errorElement: <ServerErrorPage isErrorComponent />,
+		errorElement: <ServerErrorPage />,
 		children: [
 			{ index: true, element: <PageRedirect to="/home" /> },
 			{ path: "home", element: <HomeV2 /> },
@@ -44,7 +44,7 @@ export const routeObj: RouteObject[] = [
 	},
 	{
 		element: <App />,
-		errorElement: <ServerErrorPage isErrorComponent />,
+		errorElement: <ServerErrorPage />,
 		children: [
 			{
 				path: "/old-admin",
@@ -87,10 +87,10 @@ export const routeObj: RouteObject[] = [
 			},
 		],
 	},
-	{ path: "/multiview", element: <MultiView />, errorElement: <ServerErrorPage isErrorComponent /> },
-	{ path: "/login", element: <Login />, errorElement: <ServerErrorPage isErrorComponent /> },
-	{ path: "/oauth", element: <OAuth />, errorElement: <ServerErrorPage isErrorComponent /> },
-	{ path: "*", element: <NotExist />, errorElement: <ServerErrorPage isErrorComponent /> },
+	{ path: "/multiview", element: <MultiView />, errorElement: <ServerErrorPage /> },
+	{ path: "/login", element: <Login />, errorElement: <ServerErrorPage /> },
+	{ path: "/oauth", element: <OAuth />, errorElement: <ServerErrorPage /> },
+	{ path: "*", element: <NotExist />, errorElement: <ServerErrorPage /> },
 ];
 
 export const router = createBrowserRouter(routeObj);

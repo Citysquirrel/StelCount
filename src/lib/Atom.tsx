@@ -150,11 +150,6 @@ export const errorStorageState = atom<string>({
 	default: "",
 });
 
-export const serverErrorState = atom<{ isError: boolean; statusCode: number }>({
-	key: createAtomKey("serverError"),
-	default: { isError: false, statusCode: 500 },
-});
-
 export const isMaintenanceState = atom<boolean>({
 	key: createAtomKey("isMaintenance"),
 	default: false,

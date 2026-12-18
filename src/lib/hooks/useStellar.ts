@@ -1,5 +1,5 @@
 import { useToast } from "@chakra-ui/react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useRecoilState } from "recoil";
 import {
 	fetchInfoState,
@@ -8,13 +8,14 @@ import {
 	isLoadingState,
 	isStellarLoadingState,
 	liveStatusState,
-	serverErrorState,
 	stellarV2State,
 } from "../Atom";
 import { getLocale } from "../functions/etc";
 import { fetchServer } from "../functions/fetch";
 import { MultiViewDataData, StellarV2State } from "../types";
 import { useImprovedInterval } from "./useInterval";
+
+const FETCH_ERROR_TOAST_ID = "stellar-fetch-error";
 
 export function useStellar() {
 	const fbImages = [
@@ -26,12 +27,28 @@ export function useStellar() {
 	const toast = useToast();
 	const [, setDataV2] = useRecoilState(stellarV2State);
 	const [, setLiveStatus] = useRecoilState(liveStatusState);
-	const [, setServerError] = useRecoilState(serverErrorState);
 	const [, setIsLoading] = useRecoilState(isLoadingState);
 	const [, setIsStellarLoading] = useRecoilState(isStellarLoadingState);
 	const [, setIsLiveLoading] = useRecoilState(isLiveLoadingState);
 	const [, setIsLiveFetching] = useRecoilState(isLiveFetchingState);
 	const [, setFetchInfo] = useRecoilState(fetchInfoState);
+	// 실패가 이어지는 동안 알림은 한 번만 띄운다.
+	const failedRef = useRef(false);
+	// 화면을 떠난 뒤 끝난 요청은 알림을 띄우지 않는다.
+	const activeRef = useRef(false);
+
+	const notifyFailure = (status: number) => {
+		if (!activeRef.current || failedRef.current) return;
+		failedRef.current = true;
+		const reason = status === 429 ? "요청이 많아 " : status === 408 ? "서버 응답이 늦어 " : "";
+		toast({
+			id: FETCH_ERROR_TOAST_ID,
+			description: `${reason}영상 정보를 불러오지 못했어요. 잠시 후 자동으로 다시 시도해요.`,
+			status: "warning",
+			duration: null,
+			isClosable: true,
+		});
+	};
 
 	const getLiveStatus = () => {
 		setIsLiveFetching(true);
@@ -92,21 +109,9 @@ export function useStellar() {
 							return obj;
 						});
 						getLiveStatus();
-					}
-					if (res.status === 429) {
-						setServerError({ isError: true, statusCode: res.status });
-						toast({ description: "분당 요청 횟수를 초과했습니다.", status: "warning" });
-					}
-					if (res.status === 500) {
-						setServerError({ isError: true, statusCode: res.status });
-						isTimer &&
-							toast({
-								description: "데이터 로드에 실패했습니다. 지속 발생 시 개발자에게 문의하세요.",
-								status: "error",
-								duration: 3000,
-								isClosable: true,
-							});
-					}
+						failedRef.current = false;
+						toast.close(FETCH_ERROR_TOAST_ID);
+					} else notifyFailure(res.status);
 				}
 			})
 			.finally(() => {
@@ -126,6 +131,15 @@ export function useStellar() {
 		// };
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
+
+	// 화면을 떠나면 다시 시도하지 않으므로 실패 알림도 닫는다.
+	useEffect(() => {
+		activeRef.current = true;
+		return () => {
+			activeRef.current = false;
+			toast.close(FETCH_ERROR_TOAST_ID);
+		};
+	}, [toast]);
 
 	const { intervalId } = useImprovedInterval(
 		() => {
