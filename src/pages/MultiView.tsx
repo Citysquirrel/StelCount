@@ -927,6 +927,8 @@ function SideMenu({
 		platform: "",
 	});
 	const [searchResult, setSearchResult] = useState<SearchData[]>([]);
+	const [searchState, setSearchState] = useState<SearchState>({ status: "idle" });
+	const searchRequestIdRef = useRef(0);
 	const [isCardCompact, setIsCardCompact] = useState<boolean>(false);
 	const { isOpen: isOrderOpen, onOpen: handleOpenOrder, onClose: handleCloseOrder } = useDisclosure();
 	const streamOrder = userSetting.multiViewStreamOrder || [];
@@ -964,10 +966,27 @@ function SideMenu({
 	];
 
 	const onSearch = () => {
-		if (searchInputValue.length === 0) return;
-		fetchServer("v1", "/search-streamer", { body: { keyword: searchInputValue }, method: "POST" }).then((res) => {
-			const data: SearchData[] = res.data;
-			setSearchResult(data || []);
+		const keyword = searchInputValue.trim();
+		if (!keyword) return;
+		// 앞선 검색 응답이 늦게 도착해도 마지막 검색 결과만 반영한다
+		const requestId = ++searchRequestIdRef.current;
+		setSearchState({ status: "loading" });
+		fetchServer<SearchData[]>("v1", "/search-streamer", { body: { keyword }, method: "POST" }).then((res) => {
+			if (requestId !== searchRequestIdRef.current) return;
+			// 204는 검색 결과 없음
+			if (res.status === 200 || res.status === 204) {
+				setSearchResult(Array.isArray(res.data) ? res.data : []);
+				setSearchState({ status: "idle" });
+				return;
+			}
+			setSearchResult([]);
+			setSearchState({
+				status: "error",
+				message:
+					res.status === 408
+						? "검색 응답이 늦어 중단했어요. 잠시 후 다시 시도해 주세요."
+						: "검색하지 못했어요. 잠시 후 다시 시도해 주세요.",
+			});
 		});
 	};
 
@@ -1013,6 +1032,8 @@ function SideMenu({
 
 		setSelectedStreamer({ name: "", imageUrl: "", streamId: "", platform: "" });
 		setSearchResult([]);
+		searchRequestIdRef.current++;
+		setSearchState({ status: "idle" });
 	};
 
 	const handleOpenHome = () => {
@@ -1531,7 +1552,8 @@ function SideMenu({
 									onClick={() => {
 										onSearch();
 									}}
-									isDisabled={searchInputValue.length === 0}
+									isDisabled={searchInputValue.trim().length === 0}
+									isLoading={searchState.status === "loading"}
 								/>
 							</InputGroup>
 							<Spacing size={2} />
@@ -1544,56 +1566,66 @@ function SideMenu({
 								gap={0}
 								overflow={"auto"}
 							>
-								{createComponentMap(
-									// 검색 결과 창
-									searchResult,
-									(data, idx) => {
-										const { channel, live } = data;
-										const { channelId, channelImageUrl, channelName, channelDescription, openLive } = channel;
-										return (
-											<Tooltip label={channelDescription || ""} placement="right-start">
-												<HStack
-													padding="2px 8px"
-													_hover={{ backgroundColor: "gray.700" }}
-													cursor={"pointer"}
-													onClick={handleClickSearchResult({
-														name: channelName,
-														imageUrl: channelImageUrl,
-														streamId: channelId,
-														platform: "chzzk",
-														openLive,
-														openDate: live ? live.openDate : "",
-														liveTitle: live ? live.liveTitle : "",
-														liveCategoryValue: live ? live.liveCategoryValue : "",
-														liveImageUrl: live ? live.liveImageUrl : "",
-													})}
-												>
-													<Avatar boxSize="24px" src={`${channelImageUrl}?type=f40_40_na`}>
-														<AvatarBadge
-															bg={openLive ? "green.500" : "red.500"}
-															border="1px"
-															boxSize="8px"
-															right="1px"
-															bottom="1px"
-														/>
-													</Avatar>
-													<Text
-														key={`${channelId}-${idx}`}
-														fontSize="sm"
-														textOverflow={"ellipsis"}
-														overflow="hidden"
-														whiteSpace={"nowrap"}
+								{searchState.status === "error" ? (
+									<Text role="alert" fontSize="sm" textAlign="center" color="orange.200" px={2} wordBreak="keep-all">
+										{searchState.message}
+									</Text>
+								) : searchState.status === "loading" ? (
+									<Text role="status" fontSize="sm" textAlign="center" color="gray.400" userSelect={"none"}>
+										검색 중...
+									</Text>
+								) : (
+									createComponentMap(
+										// 검색 결과 창
+										searchResult,
+										(data, idx) => {
+											const { channel, live } = data;
+											const { channelId, channelImageUrl, channelName, channelDescription, openLive } = channel;
+											return (
+												<Tooltip label={channelDescription || ""} placement="right-start">
+													<HStack
+														padding="2px 8px"
+														_hover={{ backgroundColor: "gray.700" }}
+														cursor={"pointer"}
+														onClick={handleClickSearchResult({
+															name: channelName,
+															imageUrl: channelImageUrl,
+															streamId: channelId,
+															platform: "chzzk",
+															openLive,
+															openDate: live ? live.openDate : "",
+															liveTitle: live ? live.liveTitle : "",
+															liveCategoryValue: live ? live.liveCategoryValue : "",
+															liveImageUrl: live ? live.liveImageUrl : "",
+														})}
 													>
-														{channelName}
-													</Text>
-												</HStack>
-											</Tooltip>
-										);
-									},
+														<Avatar boxSize="24px" src={`${channelImageUrl}?type=f40_40_na`}>
+															<AvatarBadge
+																bg={openLive ? "green.500" : "red.500"}
+																border="1px"
+																boxSize="8px"
+																right="1px"
+																bottom="1px"
+															/>
+														</Avatar>
+														<Text
+															key={`${channelId}-${idx}`}
+															fontSize="sm"
+															textOverflow={"ellipsis"}
+															overflow="hidden"
+															whiteSpace={"nowrap"}
+														>
+															{channelName}
+														</Text>
+													</HStack>
+												</Tooltip>
+											);
+										},
 
-									<Text fontSize={"sm"} textAlign={"center"} color="gray.400" userSelect={"none"}>
-										검색결과없음
-									</Text>,
+										<Text fontSize={"sm"} textAlign={"center"} color="gray.400" userSelect={"none"}>
+											검색결과없음
+										</Text>,
+									)
 								)}
 							</Stack>
 							{/* <Spacing size={2} />
@@ -2594,6 +2626,8 @@ interface SearchData {
 	channel: SearchDataChannel;
 	live?: SearchDataLive;
 }
+
+type SearchState = { status: "idle" | "loading" } | { status: "error"; message: string };
 
 type FilteredData = MultiViewData & {
 	liveTitleRange?: number[][];
